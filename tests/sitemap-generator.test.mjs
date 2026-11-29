@@ -346,3 +346,12 @@ test('curated priority sitemap keeps enriched, latest, and top-views videos whil
   assert.doesNotMatch(shard, /-302<\/loc>/);
   assert.doesNotMatch(shard, /-202<\/loc>/);
 });
+
+test('buildImageProxyUrl rewrites broken d.surrit.mrstcdn.store to d.surrit.com while preserving fourhoi.mrstcdn.store', () => {
+  const { buildImageProxyUrl } = require('../generate_sitemap.js');
+  const broken = 'https://d.surrit.mrstcdn.store/yuj-079/cover-n.jpg';
+  const expected = 'https://d.surrit.com/yuj-079/cover-n.jpg';
+  assert.equal(buildImageProxyUrl(broken), `https://www.missav-j.com/img/${Buffer.from(expected).toString('base64url')}.jpg`);
+  const working = 'https://fourhoi.mrstcdn.store/fns-168/cover-n.jpg';
+  assert.equal(buildImageProxyUrl(working), `https://www.missav-j.com/img/${Buffer.from(working).toString('base64url')}.jpg`);
+});

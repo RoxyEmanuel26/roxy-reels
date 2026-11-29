@@ -64,6 +64,15 @@ const ui = {
       finalUrl = `https:${finalUrl}`;
     }
 
+    // Rewrite broken 2-level *.surrit.mrstcdn.store SSL host (HTTP 525) to working origin d.surrit.com
+    try {
+      const parsedImg = new URL(finalUrl);
+      if (/^(?:[a-z0-9-]+\.)?surrit\.mrstcdn\.store$/i.test(parsedImg.hostname)) {
+        parsedImg.hostname = 'd.surrit.com';
+        finalUrl = parsedImg.toString();
+      }
+    } catch (e) {}
+
     // Stable path keys avoid query-string cache fragmentation across cards and crawlers.
     const bytes = new TextEncoder().encode(finalUrl);
     let binary = '';

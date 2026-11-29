@@ -23,6 +23,17 @@ const ALLOWED_DOMAINS = [
   'mrstcdn.com'
 ];
 
+const BROKEN_SURRIT_PROXY_RE = /^(?:[a-z0-9-]+\.)?surrit\.mrstcdn\.store$/i;
+
+function normalizeUpstreamImageUrl(url) {
+  if (BROKEN_SURRIT_PROXY_RE.test(url.hostname)) {
+    const rewritten = new URL(url.toString());
+    rewritten.hostname = 'd.surrit.com';
+    return rewritten;
+  }
+  return url;
+}
+
 function isAllowedTarget(url) {
   return url.protocol === 'https:' && ALLOWED_DOMAINS.some(domain =>
     url.hostname === domain || url.hostname.endsWith(`.${domain}`)
@@ -42,7 +53,7 @@ function decodeTarget(pathParts) {
     const binary = atob(base64);
     const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
     const target = new URL(new TextDecoder().decode(bytes));
-    return isAllowedTarget(target) ? target : null;
+    return isAllowedTarget(target) ? normalizeUpstreamImageUrl(target) : null;
   } catch (err) {
     return null;
   }

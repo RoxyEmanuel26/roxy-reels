@@ -15,7 +15,7 @@ const SOCIAL_CRAWLER_REGEX = /Twitterbot|facebookexternalhit|Facebot|LinkedInBot
 const SEARCH_CRAWLER_REGEX = /Googlebot|Google-InspectionTool|GoogleOther|AdsBot-Google|Mediapartners-Google|Storebot-Google|Google-Read-Aloud|APIs-Google|bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|Sogou|Exabot|ia_archiver|Applebot|GPTBot|ChatGPT-User|PerplexityBot|ClaudeBot|anthropic-ai|cohere-ai/i;
 const COMMERCIAL_CRAWLER_REGEX = /AhrefsBot|SemrushBot|MJ12bot/i;
 const TRACKING_PARAM_REGEX = /^(?:ref|utm_[a-z0-9_]+|fbclid|gclid|dclid|msclkid|_ga|cb)$/i;
-const SSR_CACHE_VERSION = 'v2.8.109';
+const SSR_CACHE_VERSION = 'v2.8.110';
 
 const EDITION_LOCALIZED_LABELS = {
   en: { 'uncensored-leak': 'Uncensored Leak', 'english-subtitle': 'English Subtitle', 'chinese-subtitle': 'Chinese Subtitle', uncensored: 'Uncensored' },
@@ -2341,6 +2341,10 @@ function getSocialImageUrl(sourceUrl, origin) {
   try {
     const normalized = new URL(sourceUrl);
     if (normalized.protocol !== 'https:') return `${origin}/assets/images/logo.webp`;
+    // Rewrite broken 2-level *.surrit.mrstcdn.store SSL host (HTTP 525) to origin d.surrit.com
+    if (/^(?:[a-z0-9-]+\.)?surrit\.mrstcdn\.store$/i.test(normalized.hostname)) {
+      normalized.hostname = 'd.surrit.com';
+    }
     // URL#toString percent-encodes non-ASCII characters, making btoa safe here.
     const encoded = btoa(normalized.toString())
       .replace(/\+/g, '-')

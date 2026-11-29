@@ -34,6 +34,9 @@ export async function onRequest({ request }) {
   try { target = new URL(decoded); } catch (error) { return new Response('Invalid image URL', { status: 400, headers: commonHeaders }); }
   const allowed = target.protocol === 'https:' && ALLOWED_DOMAINS.some(domain => target.hostname === domain || target.hostname.endsWith(`.${domain}`));
   if (!allowed) return new Response('Domain not allowed', { status: 403, headers: commonHeaders });
+  if (/^(?:[a-z0-9-]+\.)?surrit\.mrstcdn\.store$/i.test(target.hostname)) {
+    target.hostname = 'd.surrit.com';
+  }
 
   const location = `${new URL(request.url).origin}/img/${base64UrlEncode(target.toString())}.jpg`;
   return new Response(null, { status: 301, headers: { ...commonHeaders, 'Location': location, 'Cache-Control': 'public, max-age=31536000, immutable' } });

@@ -227,7 +227,15 @@ function safeHttpsUrl(value) {
 function buildImageProxyUrl(source) {
   const target = safeHttpsUrl(source);
   if (!target) return null;
-  return `${BASE_URL}/img/${Buffer.from(target).toString('base64url')}.jpg`;
+  let normalized = target;
+  try {
+    const parsed = new URL(target);
+    if (/^(?:[a-z0-9-]+\.)?surrit\.mrstcdn\.store$/i.test(parsed.hostname)) {
+      parsed.hostname = 'd.surrit.com';
+      normalized = parsed.toString();
+    }
+  } catch {}
+  return `${BASE_URL}/img/${Buffer.from(normalized).toString('base64url')}.jpg`;
 }
 
 function buildPlayerUrl(post) {

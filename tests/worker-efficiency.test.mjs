@@ -2989,9 +2989,9 @@ test('traffic breakthrough: concise Watch <title>, semantic card links, WRS SSR 
   assert.match(baseHtml, />Popular Actors<\/span>/);
   assert.doesNotMatch(baseHtml, />(?:Beranda|Populer \(Trending\)|Tonton Nanti|Riwayat Sesi|Aktor Populer|Studio Populer)</);
   assert.doesNotMatch(baseHtml, /title="Toggle Tema"/);
-  assert.match(swSrc, /popular_actors\.js\?v=2\.8\.109/);
-  assert.match(swSrc, /hub-content\.js\?v=2\.8\.109/);
-  assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.109/);
+  assert.match(swSrc, /popular_actors\.js\?v=2\.8\.110/);
+  assert.match(swSrc, /hub-content\.js\?v=2\.8\.110/);
+  assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.110/);
 });
 
 test('noindex discovery guard: client chips link only indexable taxonomies', async () => {
@@ -3103,7 +3103,7 @@ test('noindex discovery guard: client chips link only indexable taxonomies', asy
     assert.ok(routes.exclude.includes('/api/categories.json'));
     assert.match(swSrc, /\/api\/actors\.json['"][\s\S]*ONE_DAY/);
     assert.match(swSrc, /\/api\/categories\.json['"][\s\S]*ONE_DAY/);
-    assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.109/);
+    assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.110/);
     assert.match(playerSrc, /renderTaxonomyLink\(/);
     assert.doesNotMatch(playerSrc, /<a href="\$\{baseHref\}\?name=Other"|<a href="\/\$\{lang\}\/studio\?name=Other"/);
     assert.match(playerSrc, /glamournakedemployee\.com/);
@@ -3408,11 +3408,11 @@ test('curated hub link hygiene: zero 404, 301 alias, or noindex crawl-trap links
   assert.match(categoriesSrc, /role="link"[^>]*taxonomy-link-thin[^>]*data-nav-href="\$\{catHref\}"/);
   assert.match(studiosSrc, /isThinStudio[\s\S]*role="link"[^>]*taxonomy-link-thin[^>]*data-nav-href="\$\{studioHref\}"/);
 
-  // Adsterra & v2.8.109 invariants
+  // Adsterra & v2.8.110 invariants
   assert.match(indexHtml, /benchform\.org/);
   assert.match(indexHtml, /biomanos\.org/);
-  assert.match(indexHtml, /app\.js\?v=2\.8\.109/);
-  assert.match(swSrc, /missavj-cache-v2\.8\.109/);
+  assert.match(indexHtml, /app\.js\?v=2\.8\.110/);
+  assert.match(swSrc, /missavj-cache-v2\.8\.110/);
 });
 
 test('v2.8.108 404 elimination: HTML-entity tag redirects, apostrophe WP slugify, and slash category fallback', async () => {
@@ -3796,4 +3796,44 @@ test('v2.8.109 indexing & video breakthrough: zero-delay bot iframe, 503 Watch S
   const { buildIndexNowUrls } = await import(`../scripts/indexnow.mjs?v109=${Date.now()}`);
   const idxUrls = buildIndexNowUrls();
   assert.ok(!idxUrls.some(u => /^https:\/\/www\.missav-j\.com\/(?!en\/)/.test(u)), 'IndexNow must only submit canonical /en/ URLs');
+});
+
+test('v2.8.110 thumbnail fix: broken *.surrit.mrstcdn.store (HTTP 525) rewrites cleanly to d.surrit.com across proxy, redirect, SSR, and UI', async () => {
+  const { onRequest: imgOnRequest } = await importSource('functions/img/[[path]].js');
+  const { onRequest: legacyImgOnRequest } = await importSource('functions/api/image.js');
+  const { default: ui } = await importSource('assets/js/ui.js');
+
+  const brokenUrl = 'https://d.surrit.mrstcdn.store/manx-044/cover-n.jpg';
+  const expectedUrl = 'https://d.surrit.com/manx-044/cover-n.jpg';
+  const brokenEncoded = Buffer.from(brokenUrl).toString('base64url');
+  const expectedEncoded = Buffer.from(expectedUrl).toString('base64url');
+
+  // 1. /img/<broken-b64>.jpg fetches from https://d.surrit.com/manx-044/cover-n.jpg (heals cached/sitemap URLs immediately)
+  const fetchedImgUrls = [];
+  globalThis.caches = { default: new MemoryCache() };
+  globalThis.fetch = async (input) => {
+    fetchedImgUrls.push(String(input));
+    return new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+      status: 200,
+      headers: { 'Content-Type': 'image/jpeg' }
+    });
+  };
+  const imgRes = await imgOnRequest(makeContext({
+    request: new Request(`https://www.missav-j.com/img/${brokenEncoded}.jpg`),
+    params: { path: [`${brokenEncoded}.jpg`] }
+  }));
+  assert.equal(imgRes.status, 200);
+  assert.equal(fetchedImgUrls[0], expectedUrl);
+
+  // 2. Legacy /api/image?url= redirects directly to d.surrit.com encoded path
+  const legacyRes = await legacyImgOnRequest(makeContext({
+    request: new Request(`https://www.missav-j.com/api/image?url=${encodeURIComponent(brokenUrl)}`)
+  }));
+  assert.equal(legacyRes.status, 301);
+  assert.equal(legacyRes.headers.get('Location'), `https://www.missav-j.com/img/${expectedEncoded}.jpg`);
+
+  // 3. Client ui.getProxiedThumbnail rewrites d.surrit.mrstcdn.store -> d.surrit.com while preserving working fourhoi.mrstcdn.store
+  assert.equal(ui.getProxiedThumbnail(brokenUrl), `/img/${expectedEncoded}.jpg`);
+  const workingUrl = 'https://fourhoi.mrstcdn.store/fns-168/cover-n.jpg';
+  assert.equal(ui.getProxiedThumbnail(workingUrl), `/img/${Buffer.from(workingUrl).toString('base64url')}.jpg`);
 });
