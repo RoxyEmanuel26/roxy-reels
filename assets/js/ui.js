@@ -18,6 +18,42 @@ function buildGridSkeletonMarkup(count) {
   `).join('');
 }
 
+// Verified direct image CDN hosts that allow hotlink-free 200 OK browser loads
+const DIRECT_THUMBNAIL_HOSTS = ['fourhoi.mrstcdn.store', 'd.surrit.com', 'mrstcdn.store', 'surrit.com'];
+
+function normalizeThumbnailSource(url) {
+  if (!url) return '';
+  let finalUrl = String(url).trim();
+  if (!finalUrl) return '';
+
+  // Bypass proxy apijav lama jika ada (extract URL aslinya)
+  if (finalUrl.includes('apijav.php?url=')) {
+    try {
+      const urlObj = new URL(finalUrl);
+      const actualUrl = urlObj.searchParams.get('url');
+      if (actualUrl && (actualUrl.startsWith('http') || actualUrl.startsWith('//'))) {
+        finalUrl = actualUrl;
+      }
+    } catch (e) {}
+  }
+
+  // Normalisasi protocol-relative URL
+  if (finalUrl.startsWith('//')) {
+    finalUrl = `https:${finalUrl}`;
+  }
+
+  // Rewrite broken 2-level *.surrit.mrstcdn.store SSL host (HTTP 525) to working origin d.surrit.com
+  try {
+    const parsedImg = new URL(finalUrl);
+    if (/^(?:[a-z0-9-]+\.)?surrit\.mrstcdn\.store$/i.test(parsedImg.hostname)) {
+      parsedImg.hostname = 'd.surrit.com';
+      finalUrl = parsedImg.toString();
+    }
+  } catch (e) {}
+
+  return finalUrl;
+}
+
 // State Tema global (In-memory, tidak disimpan ke localStorage/sessionStorage)
 let currentTheme = 'dark';
 
@@ -40,38 +76,13 @@ const ui = {
 
   /**
    * Mengubah URL thumbnail eksternal agar dimuat melalui Cloudflare Worker Proxy
-   * jika diakses dari situs produksi (menghindari blokir ISP/Internet Positif & AdBlocker)
+   * (digunakan untuk crawler/OG/SEO dan fallback otomatis bila ISP memblokir CDN direct).
    * @param {string} url - URL thumbnail asli
-   * @returns {string} URL proxy atau URL asli
+   * @returns {string} URL proxy /img/... atau string kosong
    */
   getProxiedThumbnail(url) {
-    if (!url) return '';
-    let finalUrl = url;
-
-    // Bypass proxy apijav lama jika ada (extract URL aslinya)
-    if (finalUrl.includes('apijav.php?url=')) {
-      try {
-        const urlObj = new URL(finalUrl);
-        const actualUrl = urlObj.searchParams.get('url');
-        if (actualUrl && (actualUrl.startsWith('http') || actualUrl.startsWith('//'))) {
-          finalUrl = actualUrl;
-        }
-      } catch (e) {}
-    }
-
-    // Normalisasi protocol-relative URL (sangat penting agar worker /api/image tidak mengiranya base64)
-    if (finalUrl.startsWith('//')) {
-      finalUrl = `https:${finalUrl}`;
-    }
-
-    // Rewrite broken 2-level *.surrit.mrstcdn.store SSL host (HTTP 525) to working origin d.surrit.com
-    try {
-      const parsedImg = new URL(finalUrl);
-      if (/^(?:[a-z0-9-]+\.)?surrit\.mrstcdn\.store$/i.test(parsedImg.hostname)) {
-        parsedImg.hostname = 'd.surrit.com';
-        finalUrl = parsedImg.toString();
-      }
-    } catch (e) {}
+    const finalUrl = normalizeThumbnailSource(url);
+    if (!finalUrl) return '';
 
     // Stable path keys avoid query-string cache fragmentation across cards and crawlers.
     const bytes = new TextEncoder().encode(finalUrl);
@@ -81,6 +92,42 @@ const ui = {
     }
     const encoded = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     return `/img/${encoded}.jpg`;
+  },
+
+  /**
+   * Mengembalikan URL CDN direct untuk pengunjung manusia (menghemat ~60-80% Worker /img/ requests),
+   * sementara domain yang membutuhkan proxy tetap diarahkan melalui /img/.
+   * @param {string} url - URL thumbnail asli
+   * @returns {string} URL direct https:// atau fallback /img/...
+   */
+  getDirectThumbnail(url) {
+    const finalUrl = normalizeThumbnailSource(url);
+    if (!finalUrl) return '';
+    try {
+      const parsed = new URL(finalUrl);
+      if (parsed.protocol === 'https:' && DIRECT_THUMBNAIL_HOSTS.some(h => parsed.hostname === h || parsed.hostname.endsWith(`.${h}`))) {
+        return parsed.toString();
+      }
+    } catch (e) {}
+    return this.getProxiedThumbnail(finalUrl);
+  },
+
+  /**
+   * Fallback 2 tahap untuk thumbnail browser: Direct CDN -> Proxy /img/ (saat ISP block) -> SVG NO IMAGE.
+   * @param {HTMLImageElement} imgEl
+   * @param {string} fallbackSvg
+   */
+  handleThumbnailError(imgEl, fallbackSvg = '') {
+    if (!imgEl) return;
+    const proxySrc = imgEl.dataset?.proxySrc || imgEl.getAttribute?.('data-proxy-src') || '';
+    const currentSrc = imgEl.getAttribute?.('src') || imgEl.src || '';
+    if (proxySrc && imgEl.dataset?.fb !== '1' && currentSrc !== proxySrc) {
+      if (imgEl.dataset) imgEl.dataset.fb = '1';
+      imgEl.src = proxySrc;
+      return;
+    }
+    imgEl.onerror = null;
+    if (fallbackSvg) imgEl.src = fallbackSvg;
   },
 
   /**
@@ -316,5 +363,9 @@ const ui = {
     breadcrumbNav.innerHTML = '';
   }
 };
+
+if (typeof window !== 'undefined') {
+  window.__missavThumbErr = (imgEl, fallbackSvg) => ui.handleThumbnailError(imgEl, fallbackSvg);
+}
 
 export default ui;

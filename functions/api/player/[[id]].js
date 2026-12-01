@@ -179,6 +179,7 @@ export async function onRequest(context) {
       ...corsHeaders,
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': `public, max-age=0, s-maxage=${PLAYER_TTL_SECONDS}`,
+      'CDN-Cache-Control': `public, max-age=${PLAYER_TTL_SECONDS}`,
       'X-Cache-Status': isRead ? 'MISS' : 'BYPASS',
       'X-Edge-Mode': 'API-PLAYER'
     };

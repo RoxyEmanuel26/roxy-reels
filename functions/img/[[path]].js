@@ -84,9 +84,6 @@ export async function onRequest(context) {
 
   const cache = caches.default;
   const cacheKey = new Request(request.url, { method: 'GET' });
-  const staleUrl = new URL(request.url);
-  staleUrl.searchParams.set('__stale_backup', '1');
-  const staleCacheKey = new Request(staleUrl.toString(), { method: 'GET' });
   try {
     const cached = await cache.match(cacheKey);
     if (cached) {
@@ -100,23 +97,6 @@ export async function onRequest(context) {
   } catch (err) {
     console.warn('[Social Image Cache Read Error]', err);
   }
-
-  const serveStaleImage = async () => {
-    try {
-      const stale = await cache.match(staleCacheKey);
-      if (!stale || !stale.ok) return null;
-      const headers = new Headers(stale.headers);
-      headers.set('Cache-Control', 'public, max-age=300');
-      headers.set('X-Cache-Status', 'STALE');
-      headers.set('X-Data-Freshness', 'stale');
-      headers.set('X-Edge-Mode', 'IMAGE-PROXY');
-      return request.method === 'HEAD'
-        ? new Response(null, { status: 200, headers })
-        : new Response(stale.body, { status: 200, headers });
-    } catch {
-      return null;
-    }
-  };
 
   const timeouts = [10000, 6000];
   let upstream = null;
@@ -157,8 +137,6 @@ export async function onRequest(context) {
   try {
     if (!upstream) {
       console.error('[Social Image Proxy Error]', lastError);
-      const staleResp = await serveStaleImage();
-      if (staleResp) return staleResp;
       return new Response('Image proxy temporarily unavailable', {
         status: 503,
         headers: { 'Cache-Control': 'no-store', 'Retry-After': '120' }
@@ -166,10 +144,6 @@ export async function onRequest(context) {
     }
 
     if (!upstream.ok || upstream.status >= 300) {
-      if (upstream.status === 429 || upstream.status >= 500) {
-        const staleResp = await serveStaleImage();
-        if (staleResp) return staleResp;
-      }
       return new Response('Upstream image unavailable', {
         status: upstream.status >= 400 && upstream.status <= 599 ? upstream.status : 502,
         headers: { 'Cache-Control': 'no-store' }
@@ -189,44 +163,35 @@ export async function onRequest(context) {
       'X-Content-Type-Options': 'nosniff',
       'Content-Disposition': 'inline',
       'Cache-Control': 'public, max-age=31536000, immutable',
+      'CDN-Cache-Control': 'public, max-age=31536000, immutable',
       'Access-Control-Allow-Origin': '*',
       'X-Cache-Status': 'MISS',
       'X-Edge-Mode': 'IMAGE-PROXY'
     });
     if (!upstream.body) {
-      const staleResp = await serveStaleImage();
-      if (staleResp) return staleResp;
       return new Response('Upstream image body unavailable', {
         status: 502,
         headers: { 'Cache-Control': 'no-store' }
       });
     }
 
-    const writeStaleAndFresh = (bodyStream) => {
-      const [freshStream, staleStream] = bodyStream.tee();
-      const staleHeaders = new Headers(responseHeaders);
-      staleHeaders.set('Cache-Control', 'public, max-age=31536000');
-      context.waitUntil(
-        Promise.allSettled([
-          cache.put(cacheKey, new Response(freshStream, { status: 200, headers: responseHeaders })),
-          cache.put(staleCacheKey, new Response(staleStream, { status: 200, headers: staleHeaders }))
-        ]).catch(err => console.warn('[Social Image Cache Write Error]', err))
-      );
-    };
-
+    // Single immutable cache write + single tee() eliminates redundant stale subrequests and stream CPU.
     if (request.method === 'HEAD') {
-      writeStaleAndFresh(upstream.body);
+      context.waitUntil(
+        cache.put(cacheKey, new Response(upstream.body, { status: 200, headers: responseHeaders }))
+          .catch(err => console.warn('[Social Image Cache Write Error]', err))
+      );
       return new Response(null, { status: 200, headers: responseHeaders });
     }
 
     const [streamForClient, streamForCache] = upstream.body.tee();
-    const clientResponse = new Response(streamForClient, { status: 200, headers: responseHeaders });
-    writeStaleAndFresh(streamForCache);
-    return clientResponse;
+    context.waitUntil(
+      cache.put(cacheKey, new Response(streamForCache, { status: 200, headers: responseHeaders }))
+        .catch(err => console.warn('[Social Image Cache Write Error]', err))
+    );
+    return new Response(streamForClient, { status: 200, headers: responseHeaders });
   } catch (err) {
     console.error('[Social Image Proxy Error]', err);
-    const staleResp = await serveStaleImage();
-    if (staleResp) return staleResp;
     return new Response('Image proxy temporarily unavailable', {
       status: 503,
       headers: { 'Cache-Control': 'no-store', 'Retry-After': '120' }

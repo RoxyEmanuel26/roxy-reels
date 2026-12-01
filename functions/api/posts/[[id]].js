@@ -5,7 +5,7 @@
  */
 
 const TARGET_BASE = 'https://server.apijav.com/wp-json/myvideo/v1';
-const POSTS_CACHE_VERSION = 'v2.8.110';
+const POSTS_CACHE_VERSION = 'v2.8.111';
 const LIST_FRESH_TTL_SECONDS = 15 * 60;
 const LIST_FILTER_TTL_SECONDS = 24 * 60 * 60;
 const DETAIL_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -596,10 +596,12 @@ export async function onRequest(context) {
       }
     }
 
+    const isSearchQuery = url.searchParams.has('search');
     const responseHeaders = {
       ...corsHeaders,
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': `public, max-age=0, s-maxage=${cacheTtl}, stale-while-revalidate=86400`,
+      'CDN-Cache-Control': isSearchQuery ? 'no-store' : `public, max-age=${cacheTtl}, stale-while-revalidate=86400`,
       'X-Cache-Status': isRead ? 'MISS' : 'BYPASS',
       'X-Edge-Mode': 'API-POSTS'
     };
@@ -611,43 +613,6 @@ export async function onRequest(context) {
       status: 200,
       headers: responseHeaders
     });
-
-    // A normal page visit commonly loads this endpoint before its share button
-    // is used. Store the small post payload under the same key consumed by the
-    // server-rendered social card so the first Twitterbot request is warm.
-    if (id && data && !Array.isArray(data) && data.title) {
-      try {
-        const socialBody = JSON.stringify(data);
-        const socialMetadataKey = new Request(
-          `${url.origin}/__og-metadata/posts/${encodeURIComponent(id)}`,
-          { method: 'GET' }
-        );
-        const socialStaleKey = new Request(
-          `${url.origin}/__og-metadata-stale/posts/${encodeURIComponent(id)}`,
-          { method: 'GET' }
-        );
-        const socialMetadataResponse = new Response(socialBody, {
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': 'public, max-age=604800'
-          }
-        });
-        const socialStaleResponse = new Response(socialBody, {
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': `public, max-age=${STALE_BACKUP_TTL_SECONDS}`
-          }
-        });
-        context.waitUntil?.(
-          Promise.allSettled([
-            caches.default.put(socialMetadataKey, socialMetadataResponse),
-            caches.default.put(socialStaleKey, socialStaleResponse)
-          ]).catch(err => console.warn('[Social Metadata Prewarm Error]', err))
-        );
-      } catch (err) {
-        console.warn('[Social Metadata Prewarm Error]', err);
-      }
-    }
 
     return responseToReturn;
 

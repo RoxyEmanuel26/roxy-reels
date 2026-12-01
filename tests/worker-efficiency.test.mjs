@@ -228,7 +228,11 @@ test('human routes share one cached SPA shell while commercial crawlers perform 
   globalThis.fetch = async () => { externalFetches += 1; throw new Error('unexpected external fetch'); };
   const env = {
     ASSETS: {
-      fetch: async () => {
+      fetch: async (input) => {
+        const reqPath = (input instanceof URL ? input : new URL(typeof input === 'string' ? input : input.url)).pathname;
+        if (reqPath === '/api/duplicate-video-canonicals.json') {
+          return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
         assetFetches += 1;
         return new Response(indexHtml, { status: 200, headers: { 'Content-Type': 'text/html' } });
       }
@@ -402,7 +406,18 @@ test('Googlebot receives full search SSR metadata instead of the human shell', a
     request: new Request('https://www.missav-j.com/en/watch/abc-125-search-metadata-125', {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' }
     }),
-    env: { ASSETS: { fetch: async () => { assetFetches += 1; return new Response(indexHtml); } } }
+    env: {
+      ASSETS: {
+        fetch: async (input) => {
+          const reqPath = (input instanceof URL ? input : new URL(typeof input === 'string' ? input : input.url)).pathname;
+          if (reqPath === '/api/duplicate-video-canonicals.json' || reqPath.startsWith('/assets/seo/')) {
+            return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+          }
+          assetFetches += 1;
+          return new Response(indexHtml);
+        }
+      }
+    }
   });
   const response = await onRequest(context);
   const html = await response.text();
@@ -1847,7 +1862,22 @@ test('non-enriched minimal Watch SSR renders factual release details, FAQPage, c
 
   const botHeaders = { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' };
   const socialHeaders = { 'User-Agent': 'Twitterbot/1.0' };
-  const env = { ASSETS: { fetch: async () => new Response(baseHtml, { status: 200 }) } };
+  const env = {
+    ASSETS: {
+      fetch: async (input) => {
+        const reqPath = (input instanceof URL ? input : new URL(typeof input === 'string' ? input : input.url)).pathname;
+        if (reqPath.startsWith('/assets/seo/') || reqPath === '/api/duplicate-video-canonicals.json') {
+          try {
+            const jsonText = await readFile(new URL(reqPath.slice(1), ROOT), 'utf8');
+            return new Response(jsonText, { status: 200, headers: { 'Content-Type': 'application/json' } });
+          } catch {
+            return new Response('Not Found', { status: 404 });
+          }
+        }
+        return new Response(baseHtml, { status: 200 });
+      }
+    }
+  };
 
   // Social crawler skips Related Videos subrequest
   const socialRes = await onRequest(makeContext({
@@ -2066,7 +2096,22 @@ test('Watch & Listing SSR recover via retry and stale-if-error backup cache for 
   globalThis.caches = { default: cache };
   const baseHtml = await readFile(new URL('index.html', ROOT), 'utf8');
   const botHeaders = { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' };
-  const env = { ASSETS: { fetch: async () => new Response(baseHtml, { status: 200 }) } };
+  const env = {
+    ASSETS: {
+      fetch: async (input) => {
+        const reqPath = (input instanceof URL ? input : new URL(typeof input === 'string' ? input : input.url)).pathname;
+        if (reqPath.startsWith('/assets/seo/') || reqPath === '/api/duplicate-video-canonicals.json') {
+          try {
+            const jsonText = await readFile(new URL(reqPath.slice(1), ROOT), 'utf8');
+            return new Response(jsonText, { status: 200, headers: { 'Content-Type': 'application/json' } });
+          } catch {
+            return new Response('Not Found', { status: 404 });
+          }
+        }
+        return new Response(baseHtml, { status: 200 });
+      }
+    }
+  };
 
   // 1. Transient 503 on Attempt 1 + /api/posts fallback recovers cleanly on Retry 2 -> 200 for 68287 & 301 for old 14405 slug
   let attempts68287 = 0;
@@ -2359,7 +2404,16 @@ test('404 prevention: duplicate clone redirects (human + bot), ?id= watch querie
   };
 
   const env = {
-    ASSETS: { fetch: async () => new Response(baseHtml, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }) }
+    ASSETS: {
+      fetch: async (input) => {
+        const reqPath = (input instanceof URL ? input : new URL(typeof input === 'string' ? input : input.url)).pathname;
+        if (reqPath === '/api/duplicate-video-canonicals.json') {
+          const dupJson = await readFile(new URL('api/duplicate-video-canonicals.json', ROOT), 'utf8');
+          return new Response(dupJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return new Response(baseHtml, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      }
+    }
   };
   const googleHeaders = { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' };
   const socialHeaders = { 'User-Agent': 'TelegramBot (like TwitterBot)' };
@@ -2488,7 +2542,16 @@ test('video indexing fix: above-fold eager SSR iframe, ?mvapm_embed fallback, Vi
   };
 
   const env = {
-    ASSETS: { fetch: async () => new Response(baseHtml, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }) }
+    ASSETS: {
+      fetch: async (input) => {
+        const reqPath = (input instanceof URL ? input : new URL(typeof input === 'string' ? input : input.url)).pathname;
+        if (reqPath === '/api/duplicate-video-canonicals.json') {
+          const dupJson = await readFile(new URL('api/duplicate-video-canonicals.json', ROOT), 'utf8');
+          return new Response(dupJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return new Response(baseHtml, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      }
+    }
   };
   const googleHeaders = { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' };
 
@@ -2817,7 +2880,22 @@ test('traffic breakthrough: concise Watch <title>, semantic card links, WRS SSR 
   globalThis.caches = { default: new MemoryCache() };
   const baseHtml = await readFile(new URL('index.html', ROOT), 'utf8');
   const botHeaders = { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' };
-  const env = { ASSETS: { fetch: async () => new Response(baseHtml, { status: 200 }) } };
+  const env = {
+    ASSETS: {
+      fetch: async (input) => {
+        const reqPath = (input instanceof URL ? input : new URL(typeof input === 'string' ? input : input.url)).pathname;
+        if (reqPath.startsWith('/assets/seo/') || reqPath === '/api/duplicate-video-canonicals.json') {
+          try {
+            const jsonText = await readFile(new URL(reqPath.slice(1), ROOT), 'utf8');
+            return new Response(jsonText, { status: 200, headers: { 'Content-Type': 'application/json' } });
+          } catch {
+            return new Response('Not Found', { status: 404 });
+          }
+        }
+        return new Response(baseHtml, { status: 200 });
+      }
+    }
+  };
 
   // 1. Long Watch title (>140 chars) produces concise SERP <title> (<=72 chars) while keeping full title in <h1>
   const longTitle = 'A Very Long Feature Movie Release Description That Exceeds Desktop And Mobile SERP Pixel Truncation Thresholds By Many Words Across Paragraphs';
@@ -2989,9 +3067,9 @@ test('traffic breakthrough: concise Watch <title>, semantic card links, WRS SSR 
   assert.match(baseHtml, />Popular Actors<\/span>/);
   assert.doesNotMatch(baseHtml, />(?:Beranda|Populer \(Trending\)|Tonton Nanti|Riwayat Sesi|Aktor Populer|Studio Populer)</);
   assert.doesNotMatch(baseHtml, /title="Toggle Tema"/);
-  assert.match(swSrc, /popular_actors\.js\?v=2\.8\.110/);
-  assert.match(swSrc, /hub-content\.js\?v=2\.8\.110/);
-  assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.110/);
+  assert.match(swSrc, /popular_actors\.js\?v=2\.8\.111/);
+  assert.match(swSrc, /hub-content\.js\?v=2\.8\.111/);
+  assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.111/);
 });
 
 test('noindex discovery guard: client chips link only indexable taxonomies', async () => {
@@ -3103,7 +3181,7 @@ test('noindex discovery guard: client chips link only indexable taxonomies', asy
     assert.ok(routes.exclude.includes('/api/categories.json'));
     assert.match(swSrc, /\/api\/actors\.json['"][\s\S]*ONE_DAY/);
     assert.match(swSrc, /\/api\/categories\.json['"][\s\S]*ONE_DAY/);
-    assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.110/);
+    assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.111/);
     assert.match(playerSrc, /renderTaxonomyLink\(/);
     assert.doesNotMatch(playerSrc, /<a href="\$\{baseHref\}\?name=Other"|<a href="\/\$\{lang\}\/studio\?name=Other"/);
     assert.match(playerSrc, /glamournakedemployee\.com/);
@@ -3408,11 +3486,11 @@ test('curated hub link hygiene: zero 404, 301 alias, or noindex crawl-trap links
   assert.match(categoriesSrc, /role="link"[^>]*taxonomy-link-thin[^>]*data-nav-href="\$\{catHref\}"/);
   assert.match(studiosSrc, /isThinStudio[\s\S]*role="link"[^>]*taxonomy-link-thin[^>]*data-nav-href="\$\{studioHref\}"/);
 
-  // Adsterra & v2.8.110 invariants
+  // Adsterra & v2.8.111 invariants
   assert.match(indexHtml, /benchform\.org/);
   assert.match(indexHtml, /biomanos\.org/);
-  assert.match(indexHtml, /app\.js\?v=2\.8\.110/);
-  assert.match(swSrc, /missavj-cache-v2\.8\.110/);
+  assert.match(indexHtml, /app\.js\?v=2\.8\.111/);
+  assert.match(swSrc, /missavj-cache-v2\.8\.111/);
 });
 
 test('v2.8.108 404 elimination: HTML-entity tag redirects, apostrophe WP slugify, and slash category fallback', async () => {
@@ -3836,4 +3914,180 @@ test('v2.8.110 thumbnail fix: broken *.surrit.mrstcdn.store (HTTP 525) rewrites 
   assert.equal(ui.getProxiedThumbnail(brokenUrl), `/img/${expectedEncoded}.jpg`);
   const workingUrl = 'https://fourhoi.mrstcdn.store/fns-168/cover-n.jpg';
   assert.equal(ui.getProxiedThumbnail(workingUrl), `/img/${Buffer.from(workingUrl).toString('base64url')}.jpg`);
+});
+
+test('v2.8.111 Cloudflare cost optimization (Level 1 + Level 2): lean Worker bundle, isolate shell cache, single /img cache write, lazy player fetch, expanded bot block, and direct-first thumbnails', async () => {
+  // 1. Worker bundle stays lean (< 400 KB) after moving SEO enriched posts & duplicate canonicals to static Pages assets
+  const workerSource = await readFile(new URL('functions/[[catchall]].js', ROOT), 'utf8');
+  const workerBytes = Buffer.byteLength(workerSource, 'utf8');
+  assert.ok(workerBytes < 400 * 1024, `functions/[[catchall]].js must be < 400 KB, got ${(workerBytes / 1024).toFixed(1)} KB`);
+
+  // 2. Warm human shell serves from isolate RAM with 0 cache.match subrequests & expanded scraper bots get 403
+  const { onRequest } = await importSource('functions/[[catchall]].js');
+  const indexHtml = await readFile(new URL('index.html', ROOT), 'utf8');
+  let cacheMatches = 0;
+  const rawCache = new MemoryCache();
+  globalThis.caches = {
+    default: {
+      async match(req) { cacheMatches += 1; return rawCache.match(req); },
+      async put(req, res) { return rawCache.put(req, res); }
+    }
+  };
+  const env = {
+    ASSETS: { fetch: async () => new Response(indexHtml, { status: 200, headers: { 'Content-Type': 'text/html' } }) }
+  };
+  const coldHuman = await onRequest(makeContext({ request: new Request('https://www.missav-j.com/en/'), env }));
+  assert.equal(coldHuman.status, 200);
+  const matchesAfterCold = cacheMatches;
+  const warmHuman = await onRequest(makeContext({ request: new Request('https://www.missav-j.com/en/trending'), env }));
+  assert.equal(warmHuman.status, 200);
+  assert.equal(warmHuman.headers.get('X-Cache-Status'), 'HIT');
+  assert.equal(cacheMatches, matchesAfterCold, 'Warm human shell must avoid caches.default.match() subrequest');
+
+  for (const bot of ['Bytespider', 'PetalBot', 'DataForSeoBot', 'DotBot', 'Amazonbot', 'BLEXBot']) {
+    const blocked = await onRequest(makeContext({
+      request: new Request('https://www.missav-j.com/en/', { headers: { 'User-Agent': bot } }),
+      env
+    }));
+    assert.equal(blocked.status, 403, `Scraper bot ${bot} must be blocked with 403`);
+    assert.equal(blocked.headers.get('X-Edge-Mode'), 'BLOCKED-BOT');
+  }
+
+  // 3. /img proxy writes exactly 1 immutable cache entry (no redundant stale duplicate) and emits CDN-Cache-Control
+  const { onRequest: imgOnRequest } = await importSource('functions/img/[[path]].js');
+  let imgPuts = 0;
+  const imgCache = new MemoryCache();
+  globalThis.caches = {
+    default: {
+      async match(req) { return imgCache.match(req); },
+      async put(req, res) { imgPuts += 1; return imgCache.put(req, res); }
+    }
+  };
+  globalThis.fetch = async () => new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+    status: 200,
+    headers: { 'Content-Type': 'image/jpeg' }
+  });
+  const encodedSample = Buffer.from('https://d.surrit.com/yuj-079/cover-n.jpg').toString('base64url');
+  const imgCtx = makeContext({
+    request: new Request(`https://www.missav-j.com/img/${encodedSample}.jpg`),
+    params: { path: [`${encodedSample}.jpg`] }
+  });
+  const imgRes = await imgOnRequest(imgCtx);
+  await imgRes.arrayBuffer();
+  await settle(imgCtx);
+  assert.equal(imgRes.status, 200);
+  assert.equal(imgPuts, 1, '/img proxy must perform exactly 1 cache.put per miss');
+  assert.match(imgRes.headers.get('CDN-Cache-Control') || '', /max-age=31536000/);
+
+  // 4. /api/posts detail skips redundant __og-metadata prewarm puts and emits CDN-Cache-Control
+  const { onRequest: postsOnRequest } = await importSource('functions/api/posts/[[id]].js');
+  const postPutKeys = [];
+  const postsCache = new MemoryCache();
+  globalThis.caches = {
+    default: {
+      async match(req) { return postsCache.match(req); },
+      async put(req, res) { postPutKeys.push(req.url); return postsCache.put(req, res); }
+    }
+  };
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    id: 107269, code: 'FNS-168', title: 'FNS-168 Sample', embed_url: 'https://server.apijav.com/?mvapm_embed=107269'
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const postsCtx = makeContext({
+    request: new Request('https://www.missav-j.com/api/posts/107269?lang=en'),
+    env: {},
+    params: { id: ['107269'] }
+  });
+  const postsRes = await postsOnRequest(postsCtx);
+  await settle(postsCtx);
+  assert.equal(postsRes.status, 200);
+  assert.match(postsRes.headers.get('CDN-Cache-Control') || '', /max-age=/);
+  assert.ok(!postPutKeys.some(k => k.includes('__og-metadata')), '/api/posts must not write redundant __og-metadata prewarm keys');
+
+  // 5. Level 2: ui.getDirectThumbnail & two-stage handleThumbnailError fallback (direct -> /img/ -> SVG)
+  const { default: ui } = await importSource('assets/js/ui.js');
+  assert.equal(ui.getDirectThumbnail('https://fourhoi.mrstcdn.store/fns-168/cover-n.jpg'), 'https://fourhoi.mrstcdn.store/fns-168/cover-n.jpg');
+  assert.equal(ui.getDirectThumbnail('https://d.surrit.mrstcdn.store/manx-044/cover-n.jpg'), 'https://d.surrit.com/manx-044/cover-n.jpg');
+  assert.match(ui.getDirectThumbnail('https://fourhoi.com/legacy/cover-n.jpg'), /^\/img\/[A-Za-z0-9_-]+\.jpg$/);
+
+  const mockImg = {
+    src: 'https://d.surrit.com/manx-044/cover-n.jpg',
+    dataset: { proxySrc: '/img/fallback-proxy.jpg' },
+    onerror: () => {},
+    getAttribute(k) { return k === 'src' ? this.src : (k === 'data-proxy-src' ? this.dataset.proxySrc : null); }
+  };
+  ui.handleThumbnailError(mockImg, 'data:image/svg+xml,NO_IMAGE');
+  assert.equal(mockImg.src, '/img/fallback-proxy.jpg', '1st thumbnail failure must fall back to /img/ proxy');
+  assert.equal(mockImg.dataset.fb, '1');
+  ui.handleThumbnailError(mockImg, 'data:image/svg+xml,NO_IMAGE');
+  assert.equal(mockImg.src, 'data:image/svg+xml,NO_IMAGE', '2nd thumbnail failure must fall back to SVG placeholder');
+  assert.equal(mockImg.onerror, null);
+
+  // 6. Human Watch page skips redundant /api/player/:id call when /api/posts/:id already includes embed_url
+  let humanPlayerApiCalls = 0;
+  const savedGlobals = {
+    window: globalThis.window,
+    document: globalThis.document,
+    navigatorDesc: Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
+    localStorage: globalThis.localStorage,
+    ResizeObserver: globalThis.ResizeObserver
+  };
+  try {
+    const { init: initPlayer } = await importSource('assets/js/player.js', [
+      [/^import\s+api\s+from\s+'[^']+';/m, `const api = {
+        async getPost(id) { return { id: Number(id), code: 'FNS-168', title: 'Sample Video', thumbnail: 'https://d.surrit.com/fns-168/cover-n.jpg', embed_url: 'https://server.apijav.com/?mvapm_embed=' + id }; },
+        async getPlayer() { globalThis.__bumpHumanPlayerCalls(); return { iframe_html: '<iframe src="https://server.apijav.com/?mvapm_embed=107269"></iframe>' }; },
+        async getPosts() { return []; }
+      };`],
+      [/^import\s+ui\s+from\s+'[^']+';/m, `const ui = { showError() {}, showSkeletonsInElement() {}, showToast() {}, escapeHTML: s => String(s || ''), getProxiedThumbnail: s => '/img/mock.jpg', getDirectThumbnail: s => s || '', setRobotsMeta() {} };`],
+      [/^import\s+\{[^}]+\}\s+from\s+'\.\/feed\.js[^']*';/m, `const renderVideoCard = () => ''; const getDeterministicDuration = () => '45:00'; const resolveStudioAlias = s => s;`],
+      [/^import\s+i18n\s+from\s+'[^']+';/m, `const i18n = { t: k => k, getLang: () => 'en', translateVideoTitle: t => t };`],
+      [/^import\s+ReferralSystem\s+from\s+'[^']+';/m, `const ReferralSystem = {};`],
+      [/^import\s+\{\s*Analytics\s*\}\s+from\s+'[^']+';/m, `const Analytics = { trackVideoPlay() {} };`],
+      [/^import\s+\{[^}]+\}\s+from\s+'\.\/related-strategy\.js[^']*';/m, `const MIN_RELATED_RESULTS = 6; const getPrimaryRelatedQuery = () => ({}); const getFallbackRelatedQuery = () => ({});`],
+      [/^import\s+\{[^}]+\}\s+from\s+'\.\/taxonomy-index\.js[^']*';/m, `const loadIndexableTaxonomies = async () => {}; const renderTaxonomyLink = ({ label }) => label;`]
+    ]);
+    globalThis.__bumpHumanPlayerCalls = () => { humanPlayerApiCalls += 1; };
+    let clickHandler = null;
+    const playBtn = { innerHTML: 'Play', style: {}, addEventListener(ev, fn) { if (ev === 'click') clickHandler = fn; } };
+    const playerContainer = { innerHTML: '', querySelector: () => null };
+    const makeCls = () => ({ _s: new Set(), add(...c){c.forEach(x=>this._s.add(x));}, remove(...c){c.forEach(x=>this._s.delete(x));}, contains(x){return this._s.has(x);} });
+    const elements = {
+      'app-content': { innerHTML: '', querySelector: () => null },
+      'floating-player-wrapper': { classList: makeCls(), style: {} },
+      'player-container': playerContainer,
+      'poster-play-btn': playBtn,
+      'related-videos-list': { innerHTML: '' },
+      'player-title': { textContent: '', setAttribute() {} }
+    };
+    globalThis.window = {
+      scrollY: 0, scrollX: 0,
+      location: { pathname: '/en/watch/fns-168-107269', search: '', origin: 'https://www.missav-j.com' },
+      missavJState: { activeVideo: null, currentPath: '/watch', history: [] },
+      missavJGetCurrentWatchId: () => '107269',
+      missavJUpdateSEOTags() {}
+    };
+    globalThis.document = {
+      title: '',
+      getElementById: id => elements[id] || null,
+      querySelector: () => null
+    };
+    Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0.0.0' }, configurable: true, writable: true });
+    globalThis.localStorage = { setItem() {}, getItem: () => null };
+    globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+
+    await initPlayer('107269');
+    assert.equal(humanPlayerApiCalls, 0, 'Initial human watch load must skip redundant /api/player call');
+    assert.match(playerContainer.innerHTML, /src="https:\/\/d\.surrit\.com\/fns-168\/cover-n\.jpg"/);
+    assert.match(playerContainer.innerHTML, /data-proxy-src="\/img\/mock\.jpg"/);
+    if (clickHandler) await clickHandler({ stopPropagation() {} });
+    assert.equal(humanPlayerApiCalls, 0, 'Clicking Play with post.embed_url present must skip /api/player call');
+    assert.match(playerContainer.innerHTML, /src="https:\/\/server\.apijav\.com\/\?mvapm_embed=107269"/);
+  } finally {
+    delete globalThis.__bumpHumanPlayerCalls;
+    globalThis.window = savedGlobals.window;
+    globalThis.document = savedGlobals.document;
+    globalThis.localStorage = savedGlobals.localStorage;
+    globalThis.ResizeObserver = savedGlobals.ResizeObserver;
+    if (savedGlobals.navigatorDesc) Object.defineProperty(globalThis, 'navigator', savedGlobals.navigatorDesc);
+  }
 });

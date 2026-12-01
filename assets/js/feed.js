@@ -5,11 +5,11 @@
  * featuring complete XSS sanitization, premium inline SVG thumbnail fallbacks, and staggered delays.
  */
 
-import api from './api.js?v=2.8.110';
-import ui from './ui.js?v=2.8.110';
-import filter from './filter.js?v=2.8.110';
-import i18n from './i18n.js?v=2.8.110';
-import { getHubContent } from './hub-content.js?v=2.8.110';
+import api from './api.js?v=2.8.111';
+import ui from './ui.js?v=2.8.111';
+import filter from './filter.js?v=2.8.111';
+import i18n from './i18n.js?v=2.8.111';
+import { getHubContent } from './hub-content.js?v=2.8.111';
 import {
   loadIndexableTaxonomies,
   renderTaxonomyLink,
@@ -17,7 +17,7 @@ import {
   resolveCategoryAlias,
   hasLoadedTaxonomySet,
   isEnglishSpecificCategory
-} from './taxonomy-index.js?v=2.8.110';
+} from './taxonomy-index.js?v=2.8.111';
 
 // Feed State (In-memory, isolated per lifecycle page reload)
 const TAXONOMY_MIN_INDEXABLE_VIDEOS = 5;
@@ -210,7 +210,12 @@ export function renderVideoCard(post, index = 0) {
   const safeTitle = ui.escapeHTML(translatedTitle);
   const safeStudio = ui.escapeHTML(post.studio || '');
   const safeCode = ui.escapeHTML(post.code || '');
-  const safeThumbnail = ui.escapeHTML(ui.getProxiedThumbnail(post.thumbnail) || '');
+  const proxiedThumb = ui.getProxiedThumbnail(post.thumbnail) || '';
+  const directThumb = typeof ui.getDirectThumbnail === 'function'
+    ? (ui.getDirectThumbnail(post.thumbnail) || proxiedThumb)
+    : proxiedThumb;
+  const safeThumbnail = ui.escapeHTML(directThumb);
+  const safeProxyThumbnail = ui.escapeHTML(proxiedThumb);
   const lang = i18n.getLang() || 'en';
   const safeWatchHref = ui.escapeHTML(getVideoCardWatchHref(post));
   
@@ -296,13 +301,15 @@ export function renderVideoCard(post, index = 0) {
         <div class="card-thumb">
           <img
             src="${safeThumbnail || SVG_FALLBACK_THUMB}"
+            ${safeProxyThumbnail && safeProxyThumbnail !== safeThumbnail ? `data-proxy-src="${safeProxyThumbnail}"` : ''}
             alt="${safeTitle}"
             loading="${loadingStrategy}"
             ${fetchPriority}
             decoding="async"
+            referrerpolicy="no-referrer"
             width="320"
             height="180"
-            onerror="this.onerror=null; this.src='${SVG_FALLBACK_THUMB}';"
+            onerror="window.__missavThumbErr?window.__missavThumbErr(this,'${SVG_FALLBACK_THUMB}'):(this.onerror=null,this.src='${SVG_FALLBACK_THUMB}');"
           >
           ${uncensoredBadge}
           ${durationBadge}

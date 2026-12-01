@@ -187,10 +187,13 @@ test('sync-worker-seo-data updates Worker sentinel block from JSON sources clean
     assert.equal(res.actorsCount, 1);
     assert.equal(res.categoriesCount, 1);
     assert.equal(res.enrichedCount, 1);
+    assert.equal(res.shardCount, 1);
     const updated = await readFile(join(tmpDir, 'functions', '[[catchall]].js'), 'utf8');
+    const shard0 = await readFile(join(tmpDir, 'assets', 'seo', 'enriched', '0.json'), 'utf8');
     assert.match(updated, /"mayu nozomi":"希美まゆ"/);
     assert.match(updated, /const CURATED_CATEGORIES_LIST = \["Tokyohot"\];/);
-    assert.match(updated, /"619":\{"video_id":"619"/);
+    assert.match(updated, /const SEO_ENRICHED_POSTS_SYNCED = \{\};/);
+    assert.match(shard0, /"619":\{"video_id":"619"/);
     assert.doesNotMatch(updated, /const OLD = true;/);
   } finally {
     await rm(tmpDir, { recursive: true, force: true });
@@ -265,7 +268,7 @@ test('sync-worker-seo-data emits DUPLICATE_VIDEO_CANONICAL_MAP when api/duplicat
     const res = syncWorkerSeoData(tmpDir);
     assert.equal(res.duplicatesCount, 1);
     const updated = await readFile(join(tmpDir, 'functions', '[[catchall]].js'), 'utf8');
-    assert.match(updated, /const DUPLICATE_VIDEO_CANONICAL_MAP = \{"125081":"jura-140-foo-100694"\};/);
+    assert.match(updated, /const DUPLICATE_VIDEO_CANONICAL_MAP = \{\};/);
   } finally {
     await rm(tmpDir, { recursive: true, force: true });
   }

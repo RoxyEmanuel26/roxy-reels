@@ -5,14 +5,14 @@
  * dan penyimpanan Riwayat serta Tonton Nanti in-memory.
  */
 
-import api from './api.js?v=2.8.110';
-import ui from './ui.js?v=2.8.110';
-import { renderVideoCard, getDeterministicDuration, resolveStudioAlias } from './feed.js?v=2.8.110';
-import i18n from './i18n.js?v=2.8.110';
-import ReferralSystem from './referral.js?v=2.8.110';
-import { Analytics } from './analytics.js?v=2.8.110';
-import { MIN_RELATED_RESULTS, getPrimaryRelatedQuery, getFallbackRelatedQuery } from './related-strategy.js?v=2.8.110';
-import { loadIndexableTaxonomies, renderTaxonomyLink } from './taxonomy-index.js?v=2.8.110';
+import api from './api.js?v=2.8.111';
+import ui from './ui.js?v=2.8.111';
+import { renderVideoCard, getDeterministicDuration, resolveStudioAlias } from './feed.js?v=2.8.111';
+import i18n from './i18n.js?v=2.8.111';
+import ReferralSystem from './referral.js?v=2.8.111';
+import { Analytics } from './analytics.js?v=2.8.111';
+import { MIN_RELATED_RESULTS, getPrimaryRelatedQuery, getFallbackRelatedQuery } from './related-strategy.js?v=2.8.111';
+import { loadIndexableTaxonomies, renderTaxonomyLink } from './taxonomy-index.js?v=2.8.111';
 
 let playerInstance = null;
 // State like/dislike lokal in-memory
@@ -267,19 +267,22 @@ export async function init(id) {
         return null;
       });
       
-      // 2. Start fetching player embed in the background for humans (bots already rendered iframe synchronously at 0ms)
-      const playerPromise = !isBot
-        ? api.getPlayer(id).catch(err => {
+      // 2. Skip redundant /api/player/:id Worker call when /api/posts/:id already returns embed_url or iframe_html.
+      // Only fetch /api/player/:id lazily as fallback if post metadata fails or lacks embed data.
+      let playerPromise = null;
+      const getOrFetchPlayer = () => {
+        if (!playerPromise) {
+          playerPromise = api.getPlayer(id).catch(err => {
             console.warn('[API Warning] Failed to load player endpoint, trying fallback...', err);
             return null;
-          })
-        : Promise.resolve(null);
+          });
+        }
+        return playerPromise;
+      };
       
       if (!fetchedPost) {
         // Jika post gagal, coba tunggu player info (mungkin server sedang lelah)
-        const p = isBot
-          ? await api.getPlayer(id).catch(() => null)
-          : await playerPromise;
+        const p = await getOrFetchPlayer();
         if (!p) throw new Error(i18n.t('error_failed_fetch_video_player'));
         post = { id, title: initialBotTitle || 'Video Stream', views: 0, thumbnail: '', iframe_html: p.iframe_html, _isSeoFallback: true };
       } else {
@@ -313,11 +316,17 @@ export async function init(id) {
             playBtn.style.pointerEvents = 'none'; // Cegah klik ganda
           }
 
-          let player;
-          try {
-             player = await playerPromise;
-          } catch(e) {
-             console.error('Player promise failed', e);
+          let player = null;
+          const hasEmbeddedPlayerData = Boolean(
+            (post.iframe_html && String(post.iframe_html).includes('<iframe')) ||
+            (post.embed_url && /^https?:\/\//i.test(String(post.embed_url).trim()))
+          );
+          if (!hasEmbeddedPlayerData) {
+            try {
+              player = await getOrFetchPlayer();
+            } catch(e) {
+              console.error('Player promise failed', e);
+            }
           }
 
           // [FIX] Guard 2: Pastikan pengguna belum pindah video setelah tombol Play ditekan
@@ -389,7 +398,12 @@ export async function init(id) {
           console.log('[SEO] Bot detected, loading player iframe immediately...');
           loadRealVideo();
         } else {
-          const secureThumb = ui.escapeHTML(ui.getProxiedThumbnail(post.thumbnail) || SVG_FALLBACK_THUMB);
+          const proxiedPosterThumb = ui.getProxiedThumbnail(post.thumbnail) || '';
+          const directPosterThumb = typeof ui.getDirectThumbnail === 'function'
+            ? (ui.getDirectThumbnail(post.thumbnail) || proxiedPosterThumb)
+            : proxiedPosterThumb;
+          const secureThumb = ui.escapeHTML(directPosterThumb || SVG_FALLBACK_THUMB);
+          const secureProxyThumb = ui.escapeHTML(proxiedPosterThumb);
           const secureTitle = ui.escapeHTML(post.title || '');
           const secureCode = ui.escapeHTML(post.code || '');
           
@@ -398,13 +412,15 @@ export async function init(id) {
               <div class="poster-bg" style="background-image: url('${secureThumb}');">
                 <img 
                   src="${secureThumb}" 
+                  ${secureProxyThumb && secureProxyThumb !== secureThumb ? `data-proxy-src="${secureProxyThumb}"` : ''}
                   alt="${secureTitle}" 
                   class="poster-img" 
                   fetchpriority="high" 
                   decoding="async" 
+                  referrerpolicy="no-referrer"
                   width="1280" 
                   height="720"
-                  onerror="this.onerror=null; this.src='${SVG_FALLBACK_THUMB}';"
+                  onerror="window.__missavThumbErr?window.__missavThumbErr(this,'${SVG_FALLBACK_THUMB}'):(this.onerror=null,this.src='${SVG_FALLBACK_THUMB}');"
                 />
               </div>
               <div class="poster-overlay"></div>
@@ -502,7 +518,10 @@ export function renderPostMeta(post, id) {
   // Ambient Mode: ikat warna poster video ke background ambient-glow blur
   const glowEl = document.getElementById('player-ambient-glow');
   if (glowEl && post.thumbnail) {
-    glowEl.style.backgroundImage = `url('${ui.escapeHTML(ui.getProxiedThumbnail(post.thumbnail))}')`;
+    const glowSrc = typeof ui.getDirectThumbnail === 'function'
+      ? (ui.getDirectThumbnail(post.thumbnail) || ui.getProxiedThumbnail(post.thumbnail))
+      : ui.getProxiedThumbnail(post.thumbnail);
+    glowEl.style.backgroundImage = `url('${ui.escapeHTML(glowSrc)}')`;
   }
 
   // Sanitasi & render Title & views
@@ -1010,7 +1029,12 @@ function renderRelatedRowCard(post, index) {
   const safeId = ui.escapeHTML(post.id);
   const safeTitle = ui.escapeHTML(translatedTitle);
   const safeStudio = ui.escapeHTML(post.studio || 'Unknown');
-  const safeThumbnail = ui.escapeHTML(ui.getProxiedThumbnail(post.thumbnail) || '');
+  const proxiedRelThumb = ui.getProxiedThumbnail(post.thumbnail) || '';
+  const directRelThumb = typeof ui.getDirectThumbnail === 'function'
+    ? (ui.getDirectThumbnail(post.thumbnail) || proxiedRelThumb)
+    : proxiedRelThumb;
+  const safeThumbnail = ui.escapeHTML(directRelThumb);
+  const safeProxyThumbnail = ui.escapeHTML(proxiedRelThumb);
   
   // Ambil durasi, jika kosong atau 00:00:00, gunakan deterministic generator
   let duration = post.duration || '';
@@ -1074,12 +1098,14 @@ function renderRelatedRowCard(post, index) {
       <div class="related-thumb">
         <img 
           src="${safeThumbnail || SVG_FALLBACK_THUMB}" 
+          ${safeProxyThumbnail && safeProxyThumbnail !== safeThumbnail ? `data-proxy-src="${safeProxyThumbnail}"` : ''}
           alt="${safeTitle}" 
           loading="lazy"
           decoding="async"
+          referrerpolicy="no-referrer"
           width="168"
           height="94"
-          onerror="this.onerror=null; this.src='${SVG_FALLBACK_THUMB}';"
+          onerror="window.__missavThumbErr?window.__missavThumbErr(this,'${SVG_FALLBACK_THUMB}'):(this.onerror=null,this.src='${SVG_FALLBACK_THUMB}');"
         >
         ${uncensoredBadge}
         ${durationBadge}
