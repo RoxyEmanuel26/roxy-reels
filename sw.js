@@ -1,5 +1,5 @@
-const CACHE_NAME = 'missavj-cache-v2.8.111';
-const API_CACHE_NAME = 'missavj-api-cache-v2.8.111';
+const CACHE_NAME = 'missavj-cache-v2.8.112';
+const API_CACHE_NAME = 'missavj-api-cache-v2.8.112';
 const API_CACHE_TIME_HEADER = 'X-SW-Cache-Time';
 const FIFTEEN_MINUTES = 15 * 60;
 const ONE_HOUR = 60 * 60;
@@ -63,30 +63,30 @@ async function apiCacheFirst(event, ttlSeconds) {
 }
 
 const ASSETS_TO_CACHE = [
-  '/assets/css/components.css?v=2.8.111',
-  '/assets/css/base.css?v=2.8.111',
-  '/assets/css/layout.css?v=2.8.111',
-  '/assets/css/player.css?v=2.8.111',
-  '/assets/js/app.js?v=2.8.111',
-  '/assets/js/api.js?v=2.8.111',
-  '/assets/js/feed.js?v=2.8.111',
-  '/assets/js/i18n.js?v=2.8.111',
-  '/assets/js/player.js?v=2.8.111',
-  '/assets/js/related-strategy.js?v=2.8.111',
-  '/assets/js/taxonomy-index.js?v=2.8.111',
-  '/assets/js/ui.js?v=2.8.111',
-  '/assets/js/ads.js?v=2.8.111',
-  '/assets/js/analytics.js?v=2.8.111',
-  '/assets/js/referral.js?v=2.8.111',
-  '/assets/js/filter.js?v=2.8.111',
-  '/assets/js/trending.js?v=2.8.111',
-  '/assets/js/recent.js?v=2.8.111',
-  '/assets/js/search.js?v=2.8.111',
-  '/assets/js/actors.js?v=2.8.111',
-  '/assets/js/popular_actors.js?v=2.8.111',
-  '/assets/js/studios.js?v=2.8.111',
-  '/assets/js/categories.js?v=2.8.111',
-  '/assets/js/hub-content.js?v=2.8.111',
+  '/assets/css/components.css?v=2.8.112',
+  '/assets/css/base.css?v=2.8.112',
+  '/assets/css/layout.css?v=2.8.112',
+  '/assets/css/player.css?v=2.8.112',
+  '/assets/js/app.js?v=2.8.112',
+  '/assets/js/api.js?v=2.8.112',
+  '/assets/js/feed.js?v=2.8.112',
+  '/assets/js/i18n.js?v=2.8.112',
+  '/assets/js/player.js?v=2.8.112',
+  '/assets/js/related-strategy.js?v=2.8.112',
+  '/assets/js/taxonomy-index.js?v=2.8.112',
+  '/assets/js/ui.js?v=2.8.112',
+  '/assets/js/ads.js?v=2.8.112',
+  '/assets/js/analytics.js?v=2.8.112',
+  '/assets/js/referral.js?v=2.8.112',
+  '/assets/js/filter.js?v=2.8.112',
+  '/assets/js/trending.js?v=2.8.112',
+  '/assets/js/recent.js?v=2.8.112',
+  '/assets/js/search.js?v=2.8.112',
+  '/assets/js/actors.js?v=2.8.112',
+  '/assets/js/popular_actors.js?v=2.8.112',
+  '/assets/js/studios.js?v=2.8.112',
+  '/assets/js/categories.js?v=2.8.112',
+  '/assets/js/hub-content.js?v=2.8.112',
   '/assets/images/logo.webp',
   '/favicon.svg'
 ];
@@ -147,8 +147,8 @@ self.addEventListener('fetch', (event) => {
   // === CRITICAL FOR AD REVENUE ===
   // Script jaringan iklan (Adsterra) TIDAK boleh di-cache oleh Service Worker.
   const AD_NETWORK_DOMAINS = [
-    'benchform.org',
-    'biomanos.org',
+    'sufae.com',
+    'carwheelcn.com',
     'glamournakedemployee.com',
     'a.adnxs.com',
     's.magsrv.com',

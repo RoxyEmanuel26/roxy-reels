@@ -2737,8 +2737,8 @@ test('growth SEO upgrades: 8 related links, 24-item SSR pagination, Kanji Profil
   assert.ok(manifestRaw.icons.some(ic => ic.src === '/assets/favicon.png' && ic.type === 'image/png' && ic.sizes === '192x192'));
   assert.ok(!manifestRaw.icons.some(ic => ic.src.endsWith('.webp') && ic.type === 'image/png'));
   assert.match(baseHtml, /glamournakedemployee\.com/);
-  assert.match(baseHtml, /benchform\.org/);
-  assert.match(baseHtml, /biomanos\.org/);
+  assert.match(baseHtml, /sufae\.com/);
+  assert.match(baseHtml, /carwheelcn\.com/);
   assert.match(feedJs, /maintAltBtn1/);
   assert.match(uiJs, /maintAltBtn1/);
   assert.match(playerJs, /opt-x/);
@@ -3061,15 +3061,15 @@ test('traffic breakthrough: concise Watch <title>, semantic card links, WRS SSR 
   assert.doesNotMatch(appSrc, /Actress ranking MAY 2026/);
   assert.match(appSrc, /e\.key === '\/'/);
   assert.match(baseHtml, /rel="preload" as="style" href="https:\/\/fonts\.googleapis\.com/);
-  assert.match(baseHtml, /benchform\.org/);
-  assert.match(baseHtml, /biomanos\.org/);
+  assert.match(baseHtml, /sufae\.com/);
+  assert.match(baseHtml, /carwheelcn\.com/);
   assert.match(baseHtml, />Home<\/span>/);
   assert.match(baseHtml, />Popular Actors<\/span>/);
   assert.doesNotMatch(baseHtml, />(?:Beranda|Populer \(Trending\)|Tonton Nanti|Riwayat Sesi|Aktor Populer|Studio Populer)</);
   assert.doesNotMatch(baseHtml, /title="Toggle Tema"/);
-  assert.match(swSrc, /popular_actors\.js\?v=2\.8\.111/);
-  assert.match(swSrc, /hub-content\.js\?v=2\.8\.111/);
-  assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.111/);
+  assert.match(swSrc, /popular_actors\.js\?v=2\.8\.112/);
+  assert.match(swSrc, /hub-content\.js\?v=2\.8\.112/);
+  assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.112/);
 });
 
 test('noindex discovery guard: client chips link only indexable taxonomies', async () => {
@@ -3181,12 +3181,12 @@ test('noindex discovery guard: client chips link only indexable taxonomies', asy
     assert.ok(routes.exclude.includes('/api/categories.json'));
     assert.match(swSrc, /\/api\/actors\.json['"][\s\S]*ONE_DAY/);
     assert.match(swSrc, /\/api\/categories\.json['"][\s\S]*ONE_DAY/);
-    assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.111/);
+    assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.112/);
     assert.match(playerSrc, /renderTaxonomyLink\(/);
     assert.doesNotMatch(playerSrc, /<a href="\$\{baseHref\}\?name=Other"|<a href="\/\$\{lang\}\/studio\?name=Other"/);
     assert.match(playerSrc, /glamournakedemployee\.com/);
-    assert.match(baseHtml, /benchform\.org/);
-    assert.match(baseHtml, /biomanos\.org/);
+    assert.match(baseHtml, /sufae\.com/);
+    assert.match(baseHtml, /carwheelcn\.com/);
     const wfSrc = await readFile(new URL('.github/workflows/weekly-sitemap.yml', ROOT), 'utf8');
     assert.match(wfSrc, /seo-enrich\.mjs --limit=400/);
   } finally {
@@ -3486,11 +3486,26 @@ test('curated hub link hygiene: zero 404, 301 alias, or noindex crawl-trap links
   assert.match(categoriesSrc, /role="link"[^>]*taxonomy-link-thin[^>]*data-nav-href="\$\{catHref\}"/);
   assert.match(studiosSrc, /isThinStudio[\s\S]*role="link"[^>]*taxonomy-link-thin[^>]*data-nav-href="\$\{studioHref\}"/);
 
-  // Adsterra & v2.8.111 invariants
-  assert.match(indexHtml, /benchform\.org/);
-  assert.match(indexHtml, /biomanos\.org/);
-  assert.match(indexHtml, /app\.js\?v=2\.8\.111/);
-  assert.match(swSrc, /missavj-cache-v2\.8\.111/);
+  // Adsterra & v2.8.112 invariants
+  assert.match(indexHtml, /sufae\.com/);
+  assert.match(indexHtml, /carwheelcn\.com/);
+  assert.match(indexHtml, /app\.js\?v=2\.8\.112/);
+  assert.match(swSrc, /missavj-cache-v2\.8\.112/);
+
+  // Chromium GPU black-thumbnail regression guard: prevent idle GPU layer exhaustion & hidden backdrop-filter
+  const componentsBuf = await readFile(new URL('assets/css/components.css', ROOT));
+  assert.equal(componentsBuf.includes(0), false, 'components.css must not contain stray NUL bytes');
+  const componentsCss = componentsBuf.toString('utf8');
+  const cardThumbImgMatch = componentsCss.match(/\.card-thumb img\s*\{[^}]*\}/);
+  assert.ok(cardThumbImgMatch, '.card-thumb img rule must exist');
+  assert.doesNotMatch(cardThumbImgMatch[0], /will-change\s*:\s*transform|backface-visibility\s*:\s*hidden|translate3d/i);
+  const hoverOverlayMatch = componentsCss.match(/\.card-hover-overlay\s*\{[^}]*\}/);
+  assert.ok(hoverOverlayMatch, '.card-hover-overlay rule must exist');
+  assert.doesNotMatch(hoverOverlayMatch[0], /backdrop-filter/i);
+  assert.match(hoverOverlayMatch[0], /visibility\s*:\s*hidden/);
+  assert.match(componentsCss, /@keyframes fadeInUp\s*\{[\s\S]*?transform\s*:\s*none;/);
+  assert.match(feedSrc, /index < 4 \? 'eager' : 'lazy'/);
+  assert.match(feedSrc, /decoding="auto"/);
 });
 
 test('v2.8.108 404 elimination: HTML-entity tag redirects, apostrophe WP slugify, and slash category fallback', async () => {

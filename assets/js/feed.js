@@ -5,11 +5,11 @@
  * featuring complete XSS sanitization, premium inline SVG thumbnail fallbacks, and staggered delays.
  */
 
-import api from './api.js?v=2.8.111';
-import ui from './ui.js?v=2.8.111';
-import filter from './filter.js?v=2.8.111';
-import i18n from './i18n.js?v=2.8.111';
-import { getHubContent } from './hub-content.js?v=2.8.111';
+import api from './api.js?v=2.8.112';
+import ui from './ui.js?v=2.8.112';
+import filter from './filter.js?v=2.8.112';
+import i18n from './i18n.js?v=2.8.112';
+import { getHubContent } from './hub-content.js?v=2.8.112';
 import {
   loadIndexableTaxonomies,
   renderTaxonomyLink,
@@ -17,7 +17,7 @@ import {
   resolveCategoryAlias,
   hasLoadedTaxonomySet,
   isEnglishSpecificCategory
-} from './taxonomy-index.js?v=2.8.111';
+} from './taxonomy-index.js?v=2.8.112';
 
 // Feed State (In-memory, isolated per lifecycle page reload)
 const TAXONOMY_MIN_INDEXABLE_VIDEOS = 5;
@@ -291,8 +291,8 @@ export function renderVideoCard(post, index = 0) {
   const rawEmbedUrl = (post.embed_url || '').replace(/&#038;/g, '&').replace(/&amp;/g, '&');
   const safeEmbedUrl = ui.escapeHTML(rawEmbedUrl);
 
-  // Optimize image loading: 1st card gets fetchpriority="high" (Above The Fold LCP), 2nd eager, others lazy
-  const loadingStrategy = index < 2 ? 'eager' : 'lazy';
+  // Optimize image loading: first desktop row (4 cards) loads eagerly with synchronous decode to avoid blank frames
+  const loadingStrategy = index < 4 ? 'eager' : 'lazy';
   const fetchPriority = index === 0 ? 'fetchpriority="high"' : '';
 
   return `
@@ -305,7 +305,7 @@ export function renderVideoCard(post, index = 0) {
             alt="${safeTitle}"
             loading="${loadingStrategy}"
             ${fetchPriority}
-            decoding="async"
+            decoding="auto"
             referrerpolicy="no-referrer"
             width="320"
             height="180"
