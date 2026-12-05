@@ -1,8 +1,8 @@
 {
   "_meta": {
     "version": "1.0.0",
-    "last_updated": "2026-12-04T03:42:14.319Z",
-    "total_enriched": 3860
+    "last_updated": "2026-12-05T10:53:27.578Z",
+    "total_enriched": 3863
   },
   "posts": {
     "119": {
@@ -13906,6 +13906,41 @@
       "attempts": 1,
       "generated_at": "2026-11-27T11:13:09.212Z"
     },
+    "14538": {
+      "video_id": "14538",
+      "seo_title": "NACR-894 - Natsuki Takeuchi | Planet Plus",
+      "meta_description": "Discover NACR-894 starring Natsuki Takeuchi. Produced by Planet Plus, this drama features a nude photoshoot story available in high-definition 4K.",
+      "summary": "NACR-894 is a high-definition release from Planet Plus starring Natsuki Takeuchi. The narrative revolves around an intimate nude photoshoot theme involving a wife and her husband's brother. Presented in 4K resolution, the video highlights delicate drama aesthetics alongside detailed performances.",
+      "highlights": [
+        "Stars lead actress Natsuki Takeuchi",
+        "Produced by Planet Plus in high-definition 4K quality",
+        "Features a drama narrative centered on a nude photoshoot",
+        "Includes slim wife character concept and creampie scenes"
+      ],
+      "tags": [
+        "NACR-894",
+        "Natsuki Takeuchi",
+        "Planet Plus",
+        "4K",
+        "Wife",
+        "Creampie"
+      ],
+      "faq": [
+        {
+          "q": "Who stars in this video?",
+          "a": "The video stars actress Natsuki Takeuchi."
+        },
+        {
+          "q": "What studio produced this title?",
+          "a": "This title was produced by the studio Planet Plus (プラネットプラス)."
+        }
+      ],
+      "source_hash": "def1875361e228db5d8c7cdba17762c0",
+      "status": "enriched",
+      "model": "gemini-3.5-flash",
+      "attempts": 1,
+      "generated_at": "2026-12-05T10:53:27.578Z"
+    },
     "14546": {
       "video_id": "14546",
       "seo_title": "ZOZO-244 Mizuki Yayoi Succubus Airlines | Creampie Orgy",
@@ -15283,8 +15318,8 @@
       "source_hash": "5a11faaee98597af1cacd0176ccad887",
       "status": "failed",
       "error": "Empty response from Gemini",
-      "attempts": 1,
-      "generated_at": "2026-12-04T03:32:55.546Z"
+      "attempts": 2,
+      "generated_at": "2026-12-05T10:53:13.009Z"
     },
     "16045": {
       "video_id": "16045",
@@ -29844,6 +29879,14 @@
       "attempts": 1,
       "generated_at": "2026-11-20T10:32:01.173Z"
     },
+    "31456": {
+      "video_id": "31456",
+      "source_hash": "6b197382efa3a099a5b313522b445139",
+      "status": "failed",
+      "error": "Empty response from Gemini",
+      "attempts": 1,
+      "generated_at": "2026-12-05T10:53:13.009Z"
+    },
     "31522": {
       "video_id": "31522",
       "seo_title": "HEYZO-2802 Akari Satsuki Uncensored",
@@ -32835,8 +32878,8 @@
       "source_hash": "728a52a4581d59cce9d230e075efabc9",
       "status": "failed",
       "error": "Empty response from Gemini",
-      "attempts": 1,
-      "generated_at": "2026-12-04T03:32:55.546Z"
+      "attempts": 2,
+      "generated_at": "2026-12-05T10:53:13.009Z"
     },
     "33861": {
       "video_id": "33861",
@@ -41575,8 +41618,8 @@
       "source_hash": "1fb179d0c5ce6b9f6ced012799de75d3",
       "status": "failed",
       "error": "Empty response from Gemini",
-      "attempts": 1,
-      "generated_at": "2026-12-04T03:32:55.546Z"
+      "attempts": 2,
+      "generated_at": "2026-12-05T10:53:13.009Z"
     },
     "42666": {
       "video_id": "42666",
@@ -54237,11 +54280,36 @@
     },
     "56199": {
       "video_id": "56199",
+      "seo_title": "FC2-PPV-1288547 Uncensored Private Shoot featuring Rina",
+      "meta_description": "Watch FC2-PPV-1288547, an uncensored private shoot featuring Rina-chan. Enjoy exclusive POV raw footage and creampie scenes from this Japanese release.",
+      "summary": "FC2-PPV-1288547 features a private shoot starring Rina-chan, showcased in an intimate uncensored POV format. The release captures raw encounters and creampie scenes with a private school girl concept. Includes exclusive bonus material in a classic Japanese amateur production style.",
+      "highlights": [
+        "Features private shoot footage starring Rina-chan",
+        "Uncensored Japanese FC2 release captured in POV perspective",
+        "Includes raw encounters, creampie scenes, and bonus material"
+      ],
+      "tags": [
+        "FC2-PPV-1288547",
+        "FC2",
+        "Uncensored",
+        "POV",
+        "Creampie"
+      ],
+      "faq": [
+        {
+          "q": "Who stars in this video?",
+          "a": "This FC2 private release features amateur model Rina-chan."
+        },
+        {
+          "q": "What studio produced this title?",
+          "a": "This video is an independent FC2-PPV user-submitted release."
+        }
+      ],
       "source_hash": "c1ebbc757ae0e577b6f3971a12cb20ee",
-      "status": "failed",
-      "error": "Empty response from Gemini",
-      "attempts": 1,
-      "generated_at": "2026-12-04T03:32:55.546Z"
+      "status": "enriched",
+      "model": "gemini-3.5-flash",
+      "attempts": 2,
+      "generated_at": "2026-12-05T10:53:27.578Z"
     },
     "56221": {
       "video_id": "56221",
@@ -86257,8 +86325,8 @@
       "source_hash": "c61f39197f51914d6e33fc0d2f2d1e56",
       "status": "failed",
       "error": "Empty response from Gemini",
-      "attempts": 1,
-      "generated_at": "2026-12-04T03:32:55.546Z"
+      "attempts": 2,
+      "generated_at": "2026-12-05T10:53:13.009Z"
     },
     "88892": {
       "video_id": "88892",
@@ -90868,8 +90936,8 @@
       "source_hash": "ea626a7f52b8eac3ac0e9ff0b64c5f01",
       "status": "failed",
       "error": "Empty response from Gemini",
-      "attempts": 1,
-      "generated_at": "2026-12-04T03:32:55.546Z"
+      "attempts": 2,
+      "generated_at": "2026-12-05T10:53:13.009Z"
     },
     "94017": {
       "video_id": "94017",
@@ -92074,8 +92142,8 @@
       "source_hash": "7fdea924dafe8019c9026558a848d51e",
       "status": "failed",
       "error": "Empty response from Gemini",
-      "attempts": 1,
-      "generated_at": "2026-12-04T03:32:55.546Z"
+      "attempts": 2,
+      "generated_at": "2026-12-05T10:53:13.009Z"
     },
     "95611": {
       "video_id": "95611",
@@ -94259,6 +94327,41 @@
       "model": "gemini-3.5-flash",
       "attempts": 1,
       "generated_at": "2026-12-04T03:21:48.662Z"
+    },
+    "97936": {
+      "video_id": "97936",
+      "seo_title": "RKI-726: Miyu Aizawa | ROOKIE Uncensored Leak",
+      "meta_description": "Watch RKI-726 starring Miyu Aizawa, produced by ROOKIE. This uncensored leak features intense sexual compatibility, OL themes, and creampie scenes.",
+      "summary": "RKI-726 is a ROOKIE production starring popular actress Miyu Aizawa. The title presents a passionate story exploring intense sexual compatibility and office lady (OL) themes. Delivered in high-definition as an uncensored leak edition, it showcases dynamic single-performer acts.",
+      "highlights": [
+        "Stars lead actress Miyu Aizawa",
+        "Produced by Japanese studio ROOKIE",
+        "Uncensored leak edition presented in high-definition",
+        "Focuses on sexual compatibility, OL themes, and creampie scenes"
+      ],
+      "tags": [
+        "RKI-726",
+        "Miyu Aizawa",
+        "ROOKIE",
+        "Uncensored Leak",
+        "Creampie",
+        "OL"
+      ],
+      "faq": [
+        {
+          "q": "Who stars in this video?",
+          "a": "The title features Japanese actress Miyu Aizawa."
+        },
+        {
+          "q": "What studio produced this title?",
+          "a": "This video was produced by the studio ROOKIE."
+        }
+      ],
+      "source_hash": "99c33876515edb12be0bd2bd0f639f67",
+      "status": "enriched",
+      "model": "gemini-3.5-flash",
+      "attempts": 1,
+      "generated_at": "2026-12-05T10:53:27.578Z"
     },
     "97938": {
       "video_id": "97938",
@@ -100215,8 +100318,8 @@
       "source_hash": "4de6356b1c3c02359a472902d8ffed1a",
       "status": "failed",
       "error": "Empty response from Gemini",
-      "attempts": 1,
-      "generated_at": "2026-12-04T03:32:55.546Z"
+      "attempts": 2,
+      "generated_at": "2026-12-05T10:53:13.009Z"
     },
     "103584": {
       "video_id": "103584",
