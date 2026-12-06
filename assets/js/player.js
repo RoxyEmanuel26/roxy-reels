@@ -5,14 +5,14 @@
  * dan penyimpanan Riwayat serta Tonton Nanti in-memory.
  */
 
-import api from './api.js?v=2.8.112';
-import ui from './ui.js?v=2.8.112';
-import { renderVideoCard, getDeterministicDuration, resolveStudioAlias } from './feed.js?v=2.8.112';
-import i18n from './i18n.js?v=2.8.112';
-import ReferralSystem from './referral.js?v=2.8.112';
-import { Analytics } from './analytics.js?v=2.8.112';
-import { MIN_RELATED_RESULTS, getPrimaryRelatedQuery, getFallbackRelatedQuery } from './related-strategy.js?v=2.8.112';
-import { loadIndexableTaxonomies, renderTaxonomyLink } from './taxonomy-index.js?v=2.8.112';
+import api from './api.js?v=2.8.113';
+import ui from './ui.js?v=2.8.113';
+import { renderVideoCard, getDeterministicDuration, resolveStudioAlias } from './feed.js?v=2.8.113';
+import i18n from './i18n.js?v=2.8.113';
+import ReferralSystem from './referral.js?v=2.8.113';
+import { Analytics } from './analytics.js?v=2.8.113';
+import { MIN_RELATED_RESULTS, getPrimaryRelatedQuery, getFallbackRelatedQuery } from './related-strategy.js?v=2.8.113';
+import { loadIndexableTaxonomies, renderTaxonomyLink } from './taxonomy-index.js?v=2.8.113';
 
 let playerInstance = null;
 // State like/dislike lokal in-memory
@@ -1310,6 +1310,22 @@ export function generateViralTweetText(title, shareUrl, post = null) {
 /**
  * Menampilkan modal popup Share Premium dengan dukungan sosial media (Pinterest, X, Facebook, Copy Link)
  */
+export function buildCanonicalShareUrl(shareUrl) {
+  try {
+    const parsed = new URL(shareUrl);
+    for (const key of [...parsed.searchParams.keys()]) {
+      if (/^(?:ref|utm_[a-z0-9_]+|fbclid|gclid|dclid|msclkid|_ga|cb)$/i.test(key)) {
+        parsed.searchParams.delete(key);
+      }
+    }
+    // Consolidate canonical community backlinks onto /en/watch/
+    parsed.pathname = parsed.pathname.replace(/^\/[a-z]{2}(?:-[a-z]{2})?\/watch\//i, '/en/watch/');
+    return parsed.toString();
+  } catch {
+    return String(shareUrl || '');
+  }
+}
+
 export function showShareModal(title, shareUrl, thumbnailUrl, post = null) {
   let modal = document.getElementById('share-modal-overlay');
   if (!modal) {
@@ -1324,26 +1340,38 @@ export function showShareModal(title, shareUrl, thumbnailUrl, post = null) {
         </div>
         <div class="share-modal-body">
           <div class="share-options-grid">
-            <a href="#" target="_blank" class="share-option-btn opt-telegram">
+            <a href="#" target="_blank" rel="noopener noreferrer" class="share-option-btn opt-telegram">
               <span class="share-icon">✈️</span>
               <span>Telegram</span>
             </a>
-            <a href="#" target="_blank" class="share-option-btn opt-facebook">
+            <a href="#" target="_blank" rel="noopener noreferrer" class="share-option-btn opt-reddit">
+              <span class="share-icon">🤖</span>
+              <span>Reddit</span>
+            </a>
+            <a href="#" target="_blank" rel="noopener noreferrer" class="share-option-btn opt-facebook">
               <span class="share-icon">📘</span>
               <span>Facebook</span>
             </a>
-            <a href="#" target="_blank" class="share-option-btn opt-x">
+            <a href="#" target="_blank" rel="noopener noreferrer" class="share-option-btn opt-x">
               <span class="share-icon">𝕏</span>
               <span>X (Twitter)</span>
             </a>
-            <a href="#" target="_blank" class="share-option-btn opt-x-viral">
+            <a href="#" target="_blank" rel="noopener noreferrer" class="share-option-btn opt-x-viral">
               <span class="share-icon">𝕏</span>
               <span data-i18n="share_modal_x_viral">X (Twitter 2)</span>
             </a>
-            <a href="#" target="_blank" class="share-option-btn opt-pinterest">
+            <a href="#" target="_blank" rel="noopener noreferrer" class="share-option-btn opt-pinterest">
               <span class="share-icon">📌</span>
               <span>Pinterest</span>
             </a>
+            <button class="share-option-btn opt-markdown">
+              <span class="share-icon">📝</span>
+              <span>Copy Markdown</span>
+            </button>
+            <button class="share-option-btn opt-bbcode">
+              <span class="share-icon">💬</span>
+              <span>Copy BBCode</span>
+            </button>
             <button class="share-option-btn opt-copy">
               <span class="share-icon">🔗</span>
               <span data-i18n="share_modal_copy">Copy Link</span>
@@ -1372,15 +1400,23 @@ export function showShareModal(title, shareUrl, thumbnailUrl, post = null) {
     });
   }
 
-  // Update dynamic links
+  // Update dynamic links (clean canonical URL for forum/community backlinks; referral link for direct shares)
+  const canonicalShareUrl = buildCanonicalShareUrl(shareUrl);
+  const cleanTitle = String(title || 'MISSAV-J Video').replace(/[\[\]\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
   const tgBtn = modal.querySelector('.opt-telegram');
+  const redditBtn = modal.querySelector('.opt-reddit');
   const fbBtn = modal.querySelector('.opt-facebook');
   const xBtn = modal.querySelector('.opt-x');
   const xViralBtn = modal.querySelector('.opt-x-viral');
   const pinBtn = modal.querySelector('.opt-pinterest');
+  const mdBtn = modal.querySelector('.opt-markdown');
+  const bbBtn = modal.querySelector('.opt-bbcode');
   const copyBtn = modal.querySelector('.opt-copy');
 
   tgBtn.href = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(title)}`;
+  if (redditBtn) {
+    redditBtn.href = `https://www.reddit.com/submit?url=${encodeURIComponent(canonicalShareUrl)}&title=${encodeURIComponent(cleanTitle)}`;
+  }
   fbBtn.href = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
   xBtn.href = `https://x.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(title)}`;
   if (xViralBtn) {
@@ -1389,16 +1425,24 @@ export function showShareModal(title, shareUrl, thumbnailUrl, post = null) {
   }
   pinBtn.href = `https://pinterest.com/pin/create/button/?url=${encodeURIComponent(shareUrl)}&media=${encodeURIComponent(thumbnailUrl)}&description=${encodeURIComponent(title)}`;
 
-  copyBtn.onclick = (e) => {
+  const copySnippet = (text, successMsg) => (e) => {
     e.preventDefault();
-    navigator.clipboard.writeText(shareUrl).then(() => {
-      ui.showToast(i18n.t('toast_share_success') || 'Link successfully copied to clipboard! 📋');
+    navigator.clipboard.writeText(text).then(() => {
+      ui.showToast(successMsg);
       modal.classList.add('hidden');
       document.body.style.overflow = '';
     }).catch(() => {
       ui.showToast(i18n.t('toast_share_failed') || 'Failed to copy link.');
     });
   };
+
+  if (mdBtn) {
+    mdBtn.onclick = copySnippet(`[${cleanTitle}](${canonicalShareUrl})`, 'Markdown link copied! 📝');
+  }
+  if (bbBtn) {
+    bbBtn.onclick = copySnippet(`[url=${canonicalShareUrl}]${cleanTitle}[/url]`, 'BBCode link copied! 💬');
+  }
+  copyBtn.onclick = copySnippet(shareUrl, i18n.t('toast_share_success') || 'Link successfully copied to clipboard! 📋');
 
   // Translate modal static texts
   if (typeof i18n.translateStaticUI === 'function') {

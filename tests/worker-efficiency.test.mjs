@@ -3067,9 +3067,9 @@ test('traffic breakthrough: concise Watch <title>, semantic card links, WRS SSR 
   assert.match(baseHtml, />Popular Actors<\/span>/);
   assert.doesNotMatch(baseHtml, />(?:Beranda|Populer \(Trending\)|Tonton Nanti|Riwayat Sesi|Aktor Populer|Studio Populer)</);
   assert.doesNotMatch(baseHtml, /title="Toggle Tema"/);
-  assert.match(swSrc, /popular_actors\.js\?v=2\.8\.112/);
-  assert.match(swSrc, /hub-content\.js\?v=2\.8\.112/);
-  assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.112/);
+  assert.match(swSrc, /popular_actors\.js\?v=2\.8\.113/);
+  assert.match(swSrc, /hub-content\.js\?v=2\.8\.113/);
+  assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.113/);
 });
 
 test('noindex discovery guard: client chips link only indexable taxonomies', async () => {
@@ -3181,7 +3181,7 @@ test('noindex discovery guard: client chips link only indexable taxonomies', asy
     assert.ok(routes.exclude.includes('/api/categories.json'));
     assert.match(swSrc, /\/api\/actors\.json['"][\s\S]*ONE_DAY/);
     assert.match(swSrc, /\/api\/categories\.json['"][\s\S]*ONE_DAY/);
-    assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.112/);
+    assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.113/);
     assert.match(playerSrc, /renderTaxonomyLink\(/);
     assert.doesNotMatch(playerSrc, /<a href="\$\{baseHref\}\?name=Other"|<a href="\/\$\{lang\}\/studio\?name=Other"/);
     assert.match(playerSrc, /glamournakedemployee\.com/);
@@ -3486,11 +3486,11 @@ test('curated hub link hygiene: zero 404, 301 alias, or noindex crawl-trap links
   assert.match(categoriesSrc, /role="link"[^>]*taxonomy-link-thin[^>]*data-nav-href="\$\{catHref\}"/);
   assert.match(studiosSrc, /isThinStudio[\s\S]*role="link"[^>]*taxonomy-link-thin[^>]*data-nav-href="\$\{studioHref\}"/);
 
-  // Adsterra & v2.8.112 invariants
+  // Adsterra & v2.8.113 invariants
   assert.match(indexHtml, /sufae\.com/);
   assert.match(indexHtml, /carwheelcn\.com/);
-  assert.match(indexHtml, /app\.js\?v=2\.8\.112/);
-  assert.match(swSrc, /missavj-cache-v2\.8\.112/);
+  assert.match(indexHtml, /app\.js\?v=2\.8\.113/);
+  assert.match(swSrc, /missavj-cache-v2\.8\.113/);
 
   // Chromium GPU black-thumbnail regression guard: prevent idle GPU layer exhaustion & hidden backdrop-filter
   const componentsBuf = await readFile(new URL('assets/css/components.css', ROOT));
@@ -4178,4 +4178,230 @@ test('Yandex SEO & 404 hardening: YandexMobileBot/YandexVideo SSR, unknown .html
   assert.match(robotsTxt, /^User-agent:\s*Yandex$/m);
   assert.match(robotsTxt, /^Clean-param:\s*ref&utm_source&utm_medium&utm_campaign/m);
   assert.equal((robotsTxt.match(/^Sitemap:/gm) || []).length, 1);
+});
+
+test('v2.8.113 Bing Webmaster optimization: IndexNow delta streaming, BingPreview SSR, and unique titles/descriptions across all route variants', async () => {
+  // 1. IndexNow delta streaming sends individual GET pings (never bulk POST), respects cap, and halts cleanly on 429
+  const {
+    extractDeltaUrlsFromDiff,
+    streamIndexNowUrls,
+    buildManualStreamUrls
+  } = await import(`../scripts/indexnow.mjs?v113=${Date.now()}`);
+
+  const fakeDiff = [
+    '+    <loc>https://www.missav-j.com/en/watch/new-video-alpha-900001</loc>',
+    '+    <loc>https://www.missav-j.com/en/watch/new-video-beta-900002</loc>',
+    '+    "video_id": "619"'
+  ].join('\n');
+  const deltaUrls = extractDeltaUrlsFromDiff(fakeDiff, { maxUrls: 10 });
+  assert.ok(deltaUrls.includes('https://www.missav-j.com/en/'));
+  assert.ok(deltaUrls.includes('https://www.missav-j.com/en/watch/new-video-alpha-900001'));
+  assert.ok(deltaUrls.includes('https://www.missav-j.com/en/watch/new-video-beta-900002'));
+  assert.ok(deltaUrls.length <= 10);
+
+  const manualUrls = buildManualStreamUrls({ maxUrls: 12 });
+  assert.equal(manualUrls.length, 12);
+  assert.equal(manualUrls[0], 'https://www.missav-j.com/en/');
+
+  const streamedRequests = [];
+  const streamResult = await streamIndexNowUrls(
+    [
+      'https://www.missav-j.com/en/',
+      'https://www.missav-j.com/en/trending',
+      'https://www.missav-j.com/en/recent'
+    ],
+    {
+      delayMs: 0,
+      fetchImpl: async (url, init) => {
+        streamedRequests.push({ url, method: init?.method });
+        if (streamedRequests.length === 2) return new Response('Too Many Requests', { status: 429 });
+        return new Response('OK', { status: 200 });
+      }
+    }
+  );
+  assert.equal(streamedRequests.length, 2, 'Stream must stop immediately on HTTP 429');
+  assert.equal(streamedRequests[0].method, 'GET');
+  assert.match(streamedRequests[0].url, /^https:\/\/api\.indexnow\.org\/indexnow\?url=https%3A%2F%2Fwww\.missav-j\.com%2Fen%2F&key=/);
+  assert.equal(streamResult.succeeded, 1);
+  assert.equal(streamResult.rateLimited, true);
+
+  // 2. BingPreview, adidxbot, MicrosoftPreview receive SEARCH-SSR + all route variants have distinct titles & descriptions
+  const { onRequest } = await importSource('functions/[[catchall]].js');
+  const indexHtml = await readFile(new URL('index.html', ROOT), 'utf8');
+  const env = {
+    ASSETS: {
+      fetch: async (input) => {
+        const reqPath = (input instanceof URL ? input : new URL(typeof input === 'string' ? input : input.url)).pathname;
+        if (reqPath === '/api/duplicate-video-canonicals.json' || reqPath.startsWith('/assets/seo/')) {
+          return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (reqPath === '/api/actors.json' || reqPath === '/api/categories.json') {
+          return new Response('["Yua Mikami"]', { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return new Response(indexHtml, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      }
+    }
+  };
+  globalThis.fetch = async (input) => {
+    const u = String(input);
+    if (u.includes('/posts/107269')) {
+      return new Response(JSON.stringify({
+        id: 107269,
+        code: 'FNS-168',
+        title: 'FNS-168 Bing Unique Title Sample',
+        slug: 'fns-168-bing-unique-title-sample',
+        thumbnail: 'https://fourhoi.mrstcdn.store/fns-168/cover-n.jpg',
+        embed_url: 'https://server.apijav.com/?mvapm_embed=107269',
+        categories: ['4K']
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response(JSON.stringify([
+      { id: 107269, code: 'FNS-168', title: 'FNS-168 Listing Sample', thumbnail: 'https://fourhoi.mrstcdn.store/fns-168/cover-n.jpg' }
+    ]), { status: 200, headers: { 'Content-Type': 'application/json', 'X-WP-Total': '50', 'X-WP-TotalPages': '3' } });
+  };
+
+  const getSsrMeta = async (reqUrl, ua = 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)') => {
+    globalThis.caches = { default: new MemoryCache() };
+    const res = await onRequest(makeContext({ request: new Request(reqUrl, { headers: { 'User-Agent': ua } }), env }));
+    const html = await res.text();
+    const title = (html.match(/<title>([^<]+)<\/title>/i) || [])[1] || '';
+    const desc = (html.match(/<meta name="description" id="meta-description" content="([^"]*)"/i) || [])[1] || '';
+    return { status: res.status, edgeMode: res.headers.get('X-Edge-Mode'), title, desc };
+  };
+
+  // BingPreview / adidxbot / MicrosoftPreview must get SEARCH-SSR (not homepage HUMAN-SHELL)
+  for (const ua of [
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; BingPreview/1.0b)',
+    'Mozilla/5.0 (compatible; adidxbot/2.0; +http://www.bing.com/bingbot.htm)',
+    'Mozilla/5.0 (compatible; MicrosoftPreview/2.0)'
+  ]) {
+    const m = await getSsrMeta('https://www.missav-j.com/en/trending', ua);
+    assert.equal(m.status, 200);
+    assert.equal(m.edgeMode, 'SEARCH-SSR', `${ua} must receive SEARCH-SSR`);
+    assert.match(m.title, /Trending/i);
+  }
+
+  // Distinct titles & descriptions across formerly colliding routes
+  const actors = await getSsrMeta('https://www.missav-j.com/en/actors');
+  const popActors = await getSsrMeta('https://www.missav-j.com/en/popular-actors');
+  assert.notEqual(actors.title, popActors.title);
+  assert.notEqual(actors.desc, popActors.desc);
+
+  const catCos = await getSsrMeta('https://www.missav-j.com/en/category?name=Cosplay');
+  const tagInd = await getSsrMeta('https://www.missav-j.com/en/tag?name=UncuratedTagSample');
+  assert.match(tagInd.title, /#UncuratedTagSample/);
+  assert.notEqual(catCos.title, tagInd.title);
+  assert.notEqual(catCos.desc, tagInd.desc);
+
+  const tr1 = await getSsrMeta('https://www.missav-j.com/en/trending');
+  const tr2 = await getSsrMeta('https://www.missav-j.com/en/trending?page=2');
+  const tr3 = await getSsrMeta('https://www.missav-j.com/en/trending?page=3');
+  assert.notEqual(tr1.title, tr2.title);
+  assert.notEqual(tr2.title, tr3.title);
+  assert.match(tr2.title, /\(Page 2\)/);
+  assert.match(tr2.desc, /^Page 2 — /);
+  assert.notEqual(tr1.desc, tr2.desc);
+
+  const sAlpha = await getSsrMeta('https://www.missav-j.com/en/search?q=alpha');
+  const sBeta = await getSsrMeta('https://www.missav-j.com/en/search?q=beta');
+  assert.notEqual(sAlpha.title, sBeta.title);
+  assert.notEqual(sAlpha.desc, sBeta.desc);
+
+  const dmcaEn = await getSsrMeta('https://www.missav-j.com/en/dmca');
+  const dmcaJa = await getSsrMeta('https://www.missav-j.com/ja/dmca');
+  const dmcaDe = await getSsrMeta('https://www.missav-j.com/de/dmca');
+  assert.equal(new Set([dmcaEn.title, dmcaJa.title, dmcaDe.title]).size, 3);
+  assert.equal(new Set([dmcaEn.desc, dmcaJa.desc, dmcaDe.desc]).size, 3);
+
+  const watchEn = await getSsrMeta('https://www.missav-j.com/en/watch/fns-168-bing-unique-title-sample-107269');
+  const watchDe = await getSsrMeta('https://www.missav-j.com/de/watch/fns-168-bing-unique-title-sample-107269');
+  assert.notEqual(watchEn.title, watchDe.title, 'Untranslated non-EN Watch must have distinct title from EN');
+  assert.match(watchDe.title, /\[DE\]/);
+
+  // 3. Zero duplicate seo_title / meta_description in data/seo-enriched-posts.json
+  const enrichedDb = JSON.parse(await readFile(new URL('data/seo-enriched-posts.json', ROOT), 'utf8'));
+  const tSeen = new Set();
+  const dSeen = new Set();
+  for (const post of Object.values(enrichedDb.posts || {})) {
+    if (!post || post.status !== 'enriched') continue;
+    const tk = String(post.seo_title || '').trim().toLowerCase();
+    const dk = String(post.meta_description || '').trim().toLowerCase();
+    if (tk) { assert.equal(tSeen.has(tk), false, `Duplicate enriched seo_title: ${post.video_id}`); tSeen.add(tk); }
+    if (dk) { assert.equal(dSeen.has(dk), false, `Duplicate enriched meta_description: ${post.video_id}`); dSeen.add(dk); }
+  }
+});
+
+test('inbound-link infrastructure: static RSS 2.0 & JSON feeds, Reddit/Markdown/BBCode share modal, and Telegram poster guard', async () => {
+  const { generateFeeds } = await import(`../scripts/generate-feeds.mjs?t=${Date.now()}`);
+  const { formatTelegramMessage, postToTelegramChannel } = await import(`../scripts/telegram-poster.mjs?t=${Date.now()}`);
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const fs = await import('node:fs');
+
+  // 1. Static feed generator emits valid RSS 2.0 & JSON Feed v1.1 with canonical /en/watch/ URLs
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'missav-feeds-'));
+  try {
+    const out = generateFeeds({ outDir: tmpDir, limit: 15 });
+    assert.equal(out.count, 15);
+    assert.match(out.rssXml, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
+    assert.match(out.rssXml, /<rss version="2\.0" xmlns:atom="http:\/\/www\.w3\.org\/2005\/Atom">/);
+    assert.match(out.rssXml, /<atom:link href="https:\/\/www\.missav-j\.com\/feed\.xml" rel="self"/);
+    assert.equal((out.rssXml.match(/<item>/g) || []).length, 15);
+    assert.equal(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/.test(out.rssXml), false, 'RSS XML must properly escape ampersands');
+    assert.equal(out.jsonFeed.version, 'https://jsonfeed.org/version/1.1');
+    assert.equal(out.jsonFeed.items.length, 15);
+    assert.ok(out.jsonFeed.items.every(it => it.url.startsWith('https://www.missav-j.com/en/watch/')));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // 2. Edge exclusions, headers, HTML feed auto-discovery, and SPA alternate preservation
+  const [routesJson, headersTxt, indexHtml, appSrc, playerSrc] = await Promise.all([
+    readFile(new URL('_routes.json', ROOT), 'utf8').then(JSON.parse),
+    readFile(new URL('_headers', ROOT), 'utf8'),
+    readFile(new URL('index.html', ROOT), 'utf8'),
+    readFile(new URL('assets/js/app.js', ROOT), 'utf8'),
+    readFile(new URL('assets/js/player.js', ROOT), 'utf8')
+  ]);
+  assert.ok(routesJson.exclude.includes('/feed.xml'));
+  assert.ok(routesJson.exclude.includes('/feed.json'));
+  assert.match(headersTxt, /\/feed\.xml[\s\S]*application\/rss\+xml/);
+  assert.match(headersTxt, /\/feed\.json[\s\S]*application\/feed\+json/);
+  assert.match(indexHtml, /<link rel="alternate" type="application\/rss\+xml"[^>]*href="https:\/\/www\.missav-j\.com\/feed\.xml"/);
+  assert.match(indexHtml, /<link rel="alternate" type="application\/feed\+json"[^>]*href="https:\/\/www\.missav-j\.com\/feed\.json"/);
+  assert.match(appSrc, /link\[rel="alternate"\]\[hreflang\]/, 'app.js must preserve RSS/JSON alternate links across SPA route changes');
+
+  // 3. Share modal supports Reddit, Markdown, BBCode with canonical URLs
+  assert.match(playerSrc, /opt-reddit/);
+  assert.match(playerSrc, /opt-markdown/);
+  assert.match(playerSrc, /opt-bbcode/);
+  assert.match(playerSrc, /rel="noopener noreferrer"/);
+  const { buildCanonicalShareUrl } = await importSource('assets/js/player.js', [
+    [/^import\s+api\s+from\s+'[^']+';/m, 'const api = {};'],
+    [/^import\s+ui\s+from\s+'[^']+';/m, 'const ui = {};'],
+    [/^import\s+\{[^}]+\}\s+from\s+'\.\/feed\.js[^']*';/m, 'const renderVideoCard = () => ""; const getDeterministicDuration = () => ""; const resolveStudioAlias = s => s;'],
+    [/^import\s+i18n\s+from\s+'[^']+';/m, 'const i18n = {};'],
+    [/^import\s+ReferralSystem\s+from\s+'[^']+';/m, 'const ReferralSystem = {};'],
+    [/^import\s+\{\s*Analytics\s*\}\s+from\s+'[^']+';/m, 'const Analytics = {};'],
+    [/^import\s+\{[^}]+\}\s+from\s+'\.\/related-strategy\.js[^']*';/m, 'const MIN_RELATED_RESULTS = 6; const getPrimaryRelatedQuery = () => ({}); const getFallbackRelatedQuery = () => ({});'],
+    [/^import\s+\{[^}]+\}\s+from\s+'\.\/taxonomy-index\.js[^']*';/m, 'const loadIndexableTaxonomies = async () => {}; const renderTaxonomyLink = () => "";']
+  ]);
+  assert.equal(
+    buildCanonicalShareUrl('https://www.missav-j.com/id/watch/fns-168-sample-107269?ref=abc&utm_source=x'),
+    'https://www.missav-j.com/en/watch/fns-168-sample-107269'
+  );
+
+  // 4. Telegram poster skips cleanly without token and formats canonical HTML message
+  const skipped = await postToTelegramChannel({ botToken: '', channelId: '', dryRun: false });
+  assert.equal(skipped.skipped, true);
+  assert.equal(skipped.posted, 0);
+  const msg = formatTelegramMessage({
+    title: 'FNS-168 Sample & Feature',
+    summary: 'Editorial overview',
+    url: 'https://www.missav-j.com/en/watch/fns-168-sample-107269',
+    tags: ['4K', 'English Subtitle']
+  });
+  assert.match(msg, /FNS-168 Sample &amp; Feature/);
+  assert.match(msg, /https:\/\/www\.missav-j\.com\/en\/watch\/fns-168-sample-107269/);
+  assert.match(msg, /#EnglishSubtitle/);
 });

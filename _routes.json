@@ -43,6 +43,8 @@
     "/pt/watch-later*",
     "/.well-known/*",
     "/robots.txt",
+    "/feed.xml",
+    "/feed.json",
     "/llms.txt",
     "/llms-full.txt",
     "/ads.txt",

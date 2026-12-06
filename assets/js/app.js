@@ -4,13 +4,13 @@
  * desktop global hotkeys, and playlist in-memory states (Watch Later & Session History).
  */
 
-import ui from './ui.js?v=2.8.112';
-import { renderVideoCard, bindHoverPreviews } from './feed.js?v=2.8.112';
-import i18n from './i18n.js?v=2.8.112';
-import { Analytics } from './analytics.js?v=2.8.112';
-import ReferralSystem from './referral.js?v=2.8.112';
-import { loadIndexableTaxonomies } from './taxonomy-index.js?v=2.8.112';
-import './ads.js?v=2.8.112';
+import ui from './ui.js?v=2.8.113';
+import { renderVideoCard, bindHoverPreviews } from './feed.js?v=2.8.113';
+import i18n from './i18n.js?v=2.8.113';
+import { Analytics } from './analytics.js?v=2.8.113';
+import ReferralSystem from './referral.js?v=2.8.113';
+import { loadIndexableTaxonomies } from './taxonomy-index.js?v=2.8.113';
+import './ads.js?v=2.8.113';
 
 // Initialize Global In-Memory SPA States
 // FIX: Validate Array type — JSON.parse() doesn't throw on non-array values (e.g. string/number),
@@ -445,21 +445,21 @@ function renderStaticLegal(key) {
 
 // In-Memory routing map for SPA page handlers
 const routes = {
-  '/':          () => import('./feed.js?v=2.8.112').then(m => m.init()),
-  '/trending':  () => import('./trending.js?v=2.8.112').then(m => m.init()),
-  '/recent':    () => import('./recent.js?v=2.8.112').then(m => m.init()),
-  '/search':    (q) => import('./search.js?v=2.8.112').then(m => m.init(q || getParam('q'))),
-  '/watch':     (id) => import('./player.js?v=2.8.112').then(m => m.init(id || window.missavJGetCurrentWatchId())),
-  '/category':  () => import('./feed.js?v=2.8.112').then(m => m.init({ category: getParam('name') })),
-  '/actor':     () => import('./feed.js?v=2.8.112').then(m => m.init({ actor: getParam('name') })),
-  '/studio':    () => import('./feed.js?v=2.8.112').then(m => m.init({ studio: getParam('name') })),
-  '/tag':       () => import('./feed.js?v=2.8.112').then(m => m.init({ tag: getParam('name') })),
+  '/':          () => import('./feed.js?v=2.8.113').then(m => m.init()),
+  '/trending':  () => import('./trending.js?v=2.8.113').then(m => m.init()),
+  '/recent':    () => import('./recent.js?v=2.8.113').then(m => m.init()),
+  '/search':    (q) => import('./search.js?v=2.8.113').then(m => m.init(q || getParam('q'))),
+  '/watch':     (id) => import('./player.js?v=2.8.113').then(m => m.init(id || window.missavJGetCurrentWatchId())),
+  '/category':  () => import('./feed.js?v=2.8.113').then(m => m.init({ category: getParam('name') })),
+  '/actor':     () => import('./feed.js?v=2.8.113').then(m => m.init({ actor: getParam('name') })),
+  '/studio':    () => import('./feed.js?v=2.8.113').then(m => m.init({ studio: getParam('name') })),
+  '/tag':       () => import('./feed.js?v=2.8.113').then(m => m.init({ tag: getParam('name') })),
   
   // Taxonomy browsing routes for Actors, Studios & Categories
-  '/actors':          () => import('./actors.js?v=2.8.112').then(m => m.init()),
-  '/popular-actors':  () => import('./popular_actors.js?v=2.8.112').then(m => m.init()),
-  '/studios':         () => import('./studios.js?v=2.8.112').then(m => m.init()),
-  '/categories':      () => import('./categories.js?v=2.8.112').then(m => m.init()),
+  '/actors':          () => import('./actors.js?v=2.8.113').then(m => m.init()),
+  '/popular-actors':  () => import('./popular_actors.js?v=2.8.113').then(m => m.init()),
+  '/studios':         () => import('./studios.js?v=2.8.113').then(m => m.init()),
+  '/categories':      () => import('./categories.js?v=2.8.113').then(m => m.init()),
   
   // Playlists routing mapping
   '/watch-later': () => renderSavedVideosPage(i18n.t('nav_watch_later'), window.missavJState.watchLater, i18n.t('watch_later_empty_desc')),
@@ -478,8 +478,8 @@ const routes = {
  * and JSON-LD Structured Data inside the document head — dynamically per route.
  */
 function updateSEOTags(routePath, targetId) {
-  // Remove existing canonical and alternate link elements
-  document.querySelectorAll('link[rel="canonical"], link[rel="alternate"]').forEach(el => el.remove());
+  // Remove existing canonical and hreflang alternate links while preserving RSS/JSON feed discovery links
+  document.querySelectorAll('link[rel="canonical"], link[rel="alternate"][hreflang]').forEach(el => el.remove());
 
   const baseDomain = window.location.origin;
   const currentLang = i18n.getLang();
@@ -843,7 +843,10 @@ function updateDynamicMetaTags(routePath, canonicalUrl, cleanRoutePath, isNoinde
     // Non-watch pages (or watch SEO-fallback when /api/posts timed out)
     const isFallbackWatchRoute = routePath === '/watch';
     const taxName = (getParam('name') || '').trim();
+    const searchQuery = (routePath === '/search') ? (getParam('q') || '').trim() : '';
+    const pageNum = Math.max(1, parseInt(getParam('page') || '1', 10) || 1);
     const localizedHomeTitle = i18n.t('meta_home_title') || 'MISSAV-J | Premium JAV Streaming';
+    const legalLocaleSuffix = currentLang !== 'en' ? ` (${currentLang.toUpperCase()})` : '';
     const pageTitles = {
       '/':               localizedHomeTitle,
       '/trending':       `${i18n.t('nav_trending') || 'Trending'} — MISSAV-J`,
@@ -852,16 +855,16 @@ function updateDynamicMetaTags(routePath, canonicalUrl, cleanRoutePath, isNoinde
       '/popular-actors': `${i18n.t('nav_actors') || 'Popular Actors'} — MISSAV-J`,
       '/categories':     `${i18n.t('nav_all_categories') || 'All Categories'} — MISSAV-J`,
       '/studios':        `${i18n.t('nav_studios') || 'Studios'} — MISSAV-J`,
-      '/search':         `${i18n.t('nav_search') || 'Search'} — MISSAV-J`,
+      '/search':         searchQuery ? `Search "${searchQuery.slice(0, 48)}" — ${i18n.t('nav_search') || 'Search'} — MISSAV-J` : `${i18n.t('nav_search') || 'Search'} — MISSAV-J`,
       '/actor':          taxName ? `${taxName} — ${i18n.t('nav_all_actors') || 'Actress'} — MISSAV-J` : `${i18n.t('nav_all_actors') || 'Actors'} — MISSAV-J`,
       '/category':       taxName ? `${taxName} — ${i18n.t('nav_all_categories') || 'Category'} — MISSAV-J` : `${i18n.t('nav_all_categories') || 'Categories'} — MISSAV-J`,
-      '/tag':            taxName ? `${taxName} — ${i18n.t('nav_all_categories') || 'Tag'} — MISSAV-J` : `${i18n.t('nav_all_categories') || 'Tags'} — MISSAV-J`,
+      '/tag':            taxName ? `#${taxName} Tag — MISSAV-J` : `Video Tags — MISSAV-J`,
       '/studio':         taxName ? `${taxName} — ${i18n.t('nav_studios') || 'Studio'} — MISSAV-J` : `${i18n.t('nav_studios') || 'Studios'} — MISSAV-J`,
-      '/dmca':           `${i18n.t('legal_dmca_title') || 'DMCA Policy'} — MISSAV-J`,
-      '/2257':           `${i18n.t('legal_2257_title') || '18 U.S.C. 2257'} — MISSAV-J`,
-      '/privacy-policy': `${i18n.t('legal_privacy_title') || 'Privacy Policy'} — MISSAV-J`,
-      '/terms':          `${i18n.t('legal_terms_title') || 'Terms of Service'} — MISSAV-J`,
-      '/contact':        `${i18n.t('legal_contact_title') || 'Contact Us'} — MISSAV-J`,
+      '/dmca':           `${i18n.t('legal_dmca_title') || 'DMCA Policy'}${legalLocaleSuffix} — MISSAV-J`,
+      '/2257':           `${i18n.t('legal_2257_title') || '18 U.S.C. 2257'}${legalLocaleSuffix} — MISSAV-J`,
+      '/privacy-policy': `${i18n.t('legal_privacy_title') || 'Privacy Policy'}${legalLocaleSuffix} — MISSAV-J`,
+      '/terms':          `${i18n.t('legal_terms_title') || 'Terms of Service'}${legalLocaleSuffix} — MISSAV-J`,
+      '/contact':        `${i18n.t('legal_contact_title') || 'Contact Us'}${legalLocaleSuffix} — MISSAV-J`,
     };
 
     const pageDescriptions = {
@@ -869,34 +872,41 @@ function updateDynamicMetaTags(routePath, canonicalUrl, cleanRoutePath, isNoinde
       '/trending':       i18n.t('meta_trending_desc') || 'Browse the most popular and trending videos right now.',
       '/recent':         i18n.t('meta_recent_desc') || 'Watch the latest and most recently uploaded videos.',
       '/actors':         i18n.t('meta_actors_desc') || 'Browse all actors and actresses.',
-      '/popular-actors': i18n.t('meta_actors_desc') || 'Browse popular Japanese actresses and performers on MISSAV-J.',
+      '/popular-actors': 'Discover the most popular and top-ranked Japanese AV actresses on MISSAV-J with curated HD filmographies.',
       '/categories':     i18n.t('meta_categories_desc') || 'Explore video categories and genres.',
       '/studios':        i18n.t('meta_studios_desc') || 'Discover popular production studios.',
-      '/search':         i18n.t('meta_search_desc') || 'Search for videos, actors, studios, and more.',
+      '/search':         searchQuery ? `Search results for "${searchQuery.slice(0, 64)}" on MISSAV-J — free HD JAV catalog.` : (i18n.t('meta_search_desc') || 'Search for videos, actors, studios, and more.'),
       '/actor':          taxName ? (i18n.t('meta_actor_detail_desc', { name: taxName }) || `Watch ${taxName} full-length HD JAV videos, latest releases, and filmography on MISSAV-J.`) : (i18n.t('meta_actors_desc') || 'Browse all actors and actresses.'),
       '/category':       taxName ? (i18n.t('meta_category_detail_desc', { name: taxName }) || `Watch ${taxName} full-length HD JAV videos and curated category releases on MISSAV-J.`) : (i18n.t('meta_categories_desc') || 'Explore video categories and genres.'),
-      '/tag':            taxName ? (i18n.t('meta_tag_detail_desc', { name: taxName }) || `Browse videos tagged "${taxName}" in HD on MISSAV-J.`) : (i18n.t('meta_categories_desc') || 'Explore curated JAV video tags on MISSAV-J.'),
+      '/tag':            taxName ? (i18n.t('meta_tag_detail_desc', { name: taxName }) || `Browse videos tagged "${taxName}" in HD on MISSAV-J.`) : 'Explore curated JAV video tags on MISSAV-J.',
       '/studio':         taxName ? (i18n.t('meta_studio_detail_desc', { name: taxName }) || `Stream ${taxName} studio JAV releases and official HD productions on MISSAV-J.`) : (i18n.t('meta_studios_desc') || 'Discover popular production studios.'),
-      '/dmca':           'MISSAV-J DMCA copyright infringement notification and takedown policy.',
-      '/2257':           '18 U.S.C. § 2257 record-keeping compliance statement and notices.',
-      '/privacy-policy': 'MISSAV-J Privacy Policy regarding log files, cookies, and user preferences.',
-      '/terms':          'MISSAV-J Terms of Service, age requirement agreements, and acceptable use.',
-      '/contact':        'Contact MISSAV-J for advertising inquiries, partnerships, and support.',
+      '/dmca':           `MISSAV-J DMCA copyright infringement notification and takedown policy.${legalLocaleSuffix}`,
+      '/2257':           `18 U.S.C. § 2257 record-keeping compliance statement and notices.${legalLocaleSuffix}`,
+      '/privacy-policy': `MISSAV-J Privacy Policy regarding log files, cookies, and user preferences.${legalLocaleSuffix}`,
+      '/terms':          `MISSAV-J Terms of Service, age requirement agreements, and acceptable use.${legalLocaleSuffix}`,
+      '/contact':        `Contact MISSAV-J for advertising inquiries, partnerships, and support.${legalLocaleSuffix}`,
     };
 
     const isUnknownRoute = !Object.prototype.hasOwnProperty.call(routes, routePath);
     const existingTitle = (document.title || '').trim();
-    const title = isUnknownRoute
+    let title = isUnknownRoute
       ? '404 - Page Not Found | MISSAV-J'
       : (isFallbackWatchRoute && existingTitle && existingTitle !== 'MISSAV-J — Premium Video Streaming Feed'
         ? existingTitle
         : (pageTitles[routePath] || localizedHomeTitle));
     const existingMetaDesc = document.getElementById('meta-description')?.getAttribute('content') || '';
-    const computedDesc = isUnknownRoute
+    let computedDesc = isUnknownRoute
       ? 'The page you are looking for could not be found.'
       : (isFallbackWatchRoute && existingMetaDesc
         ? existingMetaDesc
         : (pageDescriptions[routePath] || pageDescriptions['/']));
+
+    if (!isUnknownRoute && !isFallbackWatchRoute && pageNum > 1) {
+      title = /(\s+[|—]\s+MISSAV-J)$/i.test(title)
+        ? title.replace(/(\s+[|—]\s+MISSAV-J)$/i, ` (Page ${pageNum})$1`)
+        : `${title} (Page ${pageNum})`;
+      computedDesc = `Page ${pageNum} — ${computedDesc}`;
+    }
 
     const finalTitle = preserveSsr && INITIAL_SSR_STATE?.title ? INITIAL_SSR_STATE.title : title;
     const desc = preserveSsr && INITIAL_SSR_STATE?.description ? INITIAL_SSR_STATE.description : computedDesc;
@@ -951,7 +961,8 @@ function updateDynamicMetaTags(routePath, canonicalUrl, cleanRoutePath, isNoinde
             'height': 192
           },
           'sameAs': [
-            'https://t.me/missav_jav_english'
+            'https://t.me/missav_jav_english',
+            'https://t.me/s/missav_jav_english'
           ]
         };
         jsonLdEl.textContent = JSON.stringify({
@@ -1159,7 +1170,7 @@ function navigate(urlPath) {
     if (relatedHeading) relatedHeading.textContent = i18n.t('related_videos');
     
     // Re-render metadata chips (actors, categories, tags) with new language
-    import('./player.js?v=2.8.112').then(m => {
+    import('./player.js?v=2.8.113').then(m => {
       if (m.renderPostMeta) m.renderPostMeta(post, targetId);
       if (m.loadRelatedVideos) m.loadRelatedVideos(post);
     }).catch(() => { /* silent — non-critical */ });
@@ -1177,7 +1188,7 @@ function navigate(urlPath) {
   // 1. LEAVE WATCH: Close/dispose the player immediately since floating/PiP mode is disabled
   if (prevPath === '/watch' && matchedRoutePath !== '/watch') {
     // Matikan observer karena kita keluar dari halaman watch
-    import('./player.js?v=2.8.112').then(m => {
+    import('./player.js?v=2.8.113').then(m => {
       if (m.disconnectPlaceholderObserver) {
         m.disconnectPlaceholderObserver();
       }
@@ -1277,7 +1288,7 @@ export function closeFloatingPlayer() {
   window.missavJState.isFloating = false;
 
   // Bersihkan observer dari player.js jika ada
-  import('./player.js?v=2.8.112').then(m => {
+  import('./player.js?v=2.8.113').then(m => {
     if (m.disconnectPlaceholderObserver) {
       m.disconnectPlaceholderObserver();
     }
@@ -1485,7 +1496,7 @@ function setupFloatingPlayerDOM() {
   window.addEventListener('resize', () => {
     const wrapper = document.getElementById('floating-player-wrapper');
     if (wrapper && wrapper.classList.contains('mode-theater') && !wrapper.classList.contains('hidden')) {
-      import('./player.js?v=2.8.112').then(m => {
+      import('./player.js?v=2.8.113').then(m => {
         if (m.alignGlobalPlayerWithPlaceholder) {
           m.alignGlobalPlayerWithPlaceholder();
         }

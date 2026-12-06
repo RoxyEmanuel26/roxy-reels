@@ -12,10 +12,10 @@ const VALID_LANGS = ['zh-TW', 'zh-CN', 'en', 'ja', 'ko', 'ms', 'th', 'de', 'fr',
 // Social preview crawlers do not execute the client-side metadata updater. They
 // must receive complete, stable metadata in the first HTML response.
 const SOCIAL_CRAWLER_REGEX = /Twitterbot|facebookexternalhit|Facebot|LinkedInBot|TelegramBot|Discordbot|Slackbot|WhatsApp/i;
-const SEARCH_CRAWLER_REGEX = /Googlebot|Google-InspectionTool|GoogleOther|AdsBot-Google|Mediapartners-Google|Storebot-Google|Google-Read-Aloud|APIs-Google|bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|YandexMobileBot|YandexVideo|YandexImages|YandexAccessibilityBot|YandexRenderResourcesBot|YandexWebmaster|Sogou|Exabot|ia_archiver|Applebot|GPTBot|ChatGPT-User|PerplexityBot|ClaudeBot|anthropic-ai|cohere-ai/i;
+const SEARCH_CRAWLER_REGEX = /Googlebot|Google-InspectionTool|GoogleOther|AdsBot-Google|Mediapartners-Google|Storebot-Google|Google-Read-Aloud|APIs-Google|bingbot|BingPreview|adidxbot|MicrosoftPreview|Slurp|DuckDuckBot|Baiduspider|YandexBot|YandexMobileBot|YandexVideo|YandexImages|YandexAccessibilityBot|YandexRenderResourcesBot|YandexWebmaster|Sogou|Exabot|ia_archiver|Applebot|GPTBot|ChatGPT-User|PerplexityBot|ClaudeBot|anthropic-ai|cohere-ai/i;
 const COMMERCIAL_CRAWLER_REGEX = /AhrefsBot|SemrushBot|MJ12bot|DotBot|DataForSeoBot|PetalBot|BLEXBot|ZoominfoBot|MegaIndex|Bytespider|Amazonbot|Barkrowler|MauiBot|SeznamBot|CriteoBot/i;
 const TRACKING_PARAM_REGEX = /^(?:ref|utm_[a-z0-9_]+|fbclid|gclid|dclid|msclkid|_ga|cb)$/i;
-const SSR_CACHE_VERSION = 'v2.8.112';
+const SSR_CACHE_VERSION = 'v2.8.113';
 const ENRICHED_SHARD_SIZE = 10000;
 const ENRICHED_BUCKET_CACHE = new Map();
 let CACHED_DUPLICATE_CANONICAL_MAP = null;
@@ -1979,10 +1979,12 @@ const SEO_I18N = {
     home: { t: "MISSAV-J | Watch Free HD JAV Online — 120,000+ Videos Daily", d: "Stream 120,000+ HD JAV videos free on MISSAV-J with daily updates, English subtitles, Uncensored Leak releases, top actresses, and studio catalogs." },
     actor: { t: "%s JAV Videos & Filmography | MISSAV-J", d: "Watch HD JAV videos starring %s free online on MISSAV-J. Browse verified release codes, full filmography, studios, and daily HD updates." },
     category: { t: "Watch %s JAV Videos Free HD | MISSAV-J", d: "Stream the latest %s JAV videos in HD online free on MISSAV-J. Explore curated release codes, top actresses, and daily updates." },
+    tag: { t: "#%s Tagged JAV Videos Free HD | MISSAV-J", d: "Browse HD JAV videos tagged \"%s\" on MISSAV-J with verified release codes, cast credits, and daily catalog updates." },
     studio: { t: "%s Studio JAV Videos Free HD | MISSAV-J", d: "Explore official %s studio JAV releases on MISSAV-J. Stream verified %s release codes in HD free with daily catalog updates." },
     trending: { t: "Trending JAV Videos — Most Watched HD | MISSAV-J", d: "Watch the most popular and most viewed HD JAV videos trending today on MISSAV-J, updated daily." },
     recent: { t: "New JAV Releases Today — Daily HD Updates | MISSAV-J", d: "Watch today's newest JAV release codes added daily on MISSAV-J with HD streaming, English subtitles, and uncensored editions." },
     actors: { t: "JAV Actresses Directory (2,400+ Stars) | MISSAV-J", d: "Browse 2,400+ JAV actresses alphabetically on MISSAV-J with filmography links, Japanese names, and HD streaming catalogs." },
+    popular_actors: { t: "Most Popular JAV Actresses & Top Ranked Stars | MISSAV-J", d: "Discover the most popular and top-ranked Japanese AV actresses on MISSAV-J with curated HD filmographies and trending releases." },
     categories: { t: "JAV Genres & Categories Directory | MISSAV-J", d: "Explore 390+ JAV categories including Uncensored, English Subtitles, 4K HD, Cosplay, and Mature genres on MISSAV-J." },
     studios: { t: "Top JAV Studios & Labels Catalog | MISSAV-J", d: "Browse official JAV studios on MISSAV-J including S1, Madonna, Moody's, SOD, IdeaPocket, Attackers, Prestige, and FALENO." },
     search: { t: "Search Results | MISSAV-J", d: "Search results for free HD JAV videos on MISSAV-J." },
@@ -2987,7 +2989,10 @@ async function handleRequest(context) {
                   : enrichedData.meta_description;
               }
               if (enrichedData.seo_title) {
-                const enrichedTitle = formatWatchEditionTitle(enrichedData.seo_title, editionKey, 'en');
+                let enrichedTitle = formatWatchEditionTitle(enrichedData.seo_title, editionKey, 'en');
+                if (baseCode && !String(enrichedTitle).toLowerCase().includes(String(baseCode).toLowerCase())) {
+                  enrichedTitle = `${baseCode} ${enrichedTitle}`;
+                }
                 fullTitle = `${enrichedTitle} — MISSAV-J`;
               }
             }
@@ -3022,7 +3027,13 @@ async function handleRequest(context) {
             const imageUrl = proxiedImageUrl;
 
             const pageUrl = canonicalPath ? `${url.origin}${canonicalPath}` : getCleanPublicUrl(url).toString();
-            const seoTitleTag = formatConciseWatchSeoTitle(fullTitle, { editionLabel });
+            let seoTitleTag = formatConciseWatchSeoTitle(fullTitle, { editionLabel });
+            if (activeLang !== 'en' && !hasActiveTranslation) {
+              const langBadge = `[${activeLang.toUpperCase()}]`;
+              seoTitleTag = /(\s+[—-]\s+MISSAV-J)$/i.test(seoTitleTag)
+                ? seoTitleTag.replace(/(\s+[—-]\s+MISSAV-J)$/i, ` ${langBadge}$1`)
+                : `${seoTitleTag} ${langBadge}`;
+            }
             const fallbackEmbedUrl = `https://server.apijav.com/?mvapm_embed=${id}`;
             const rawEmbedUrl = post.embed_url
               ? post.embed_url.replace(/&#038;/g, '&').replace(/&amp;/g, '&').trim()
@@ -3552,10 +3563,10 @@ async function handleRequest(context) {
         }
 
         // Resolve actual route type from URL pattern
-        const typeKey = (type === 'popular-actors') ? 'actors'
+        const typeKey = (type === 'popular-actors') ? 'popular_actors'
           : (type === 'watch-later') ? 'watch_later'
           : (type === 'privacy-policy') ? 'privacy_policy'
-          : (type === 'tag') ? 'category'
+          : (type === 'tag') ? 'tag'
           : (type || 'home');
         const isVideoListing = ['home', 'trending', 'recent', 'category', 'actor', 'studio', 'tag'].includes(typeKey);
         const isOtherStudio = type === 'studio' && nameParam === 'Other';
@@ -3828,9 +3839,11 @@ async function handleRequest(context) {
         let schemaType = 'CollectionPage';
 
         const langDict = SEO_I18N[activeLang] || SEO_I18N['en'];
+        const hasLocalizedTemplate = Boolean(langDict[typeKey]);
         const pageTemplate = langDict[typeKey] || SEO_I18N['en'][typeKey] || langDict['default'] || SEO_I18N['en']['default'];
         
         const safeName = nameParam || '';
+        const searchQuery = (type === 'search') ? (url.searchParams.get('q') || '').trim() : '';
         const actorNativeName = (type === 'actor' && nameParam) ? getCuratedActorNativeName(nameParam) : '';
         const actorDisplayName = (type === 'actor' && actorNativeName && !String(safeName).toLowerCase().includes(actorNativeName.toLowerCase()))
           ? `${safeName} (${actorNativeName})`
@@ -3838,8 +3851,32 @@ async function handleRequest(context) {
         const titleName = (type === 'actor') ? truncateChars(actorDisplayName, 54) : safeName;
         const descName = (type === 'actor') ? truncateChars(actorDisplayName, 72) : safeName;
         
-        pageTitle = pageTemplate.t.replace(/%s/g, titleName);
-        pageDesc = pageTemplate.d.replace(/%s/g, descName);
+        if (type === 'search' && searchQuery) {
+          const cleanQTitle = truncateChars(searchQuery, 48);
+          const cleanQDesc = truncateChars(searchQuery, 64);
+          pageTitle = `Search "${cleanQTitle}" — ${pageTemplate.t}`;
+          pageDesc = `Search results for "${cleanQDesc}" — ${pageTemplate.d}`;
+        } else {
+          pageTitle = pageTemplate.t.replace(/%s/g, titleName);
+          pageDesc = pageTemplate.d.replace(/%s/g, descName);
+        }
+
+        // Prevent 11 non-EN locales from falling back to identical EN titles/descriptions (e.g. legal, tag, popular_actors)
+        if (activeLang !== 'en' && !hasLocalizedTemplate) {
+          const localeTag = `[${activeLang.toUpperCase()}]`;
+          pageTitle = /(\s+\|\s+MISSAV-J)$/i.test(pageTitle)
+            ? pageTitle.replace(/(\s+\|\s+MISSAV-J)$/i, ` ${localeTag}$1`)
+            : `${pageTitle} ${localeTag}`;
+          pageDesc = `${pageDesc} (${activeLang.toUpperCase()})`;
+        }
+
+        // Guarantee unique <title> and <meta name="description"> across every paginated page (?page=2, 3, ...)
+        if (pageNum > 1) {
+          pageTitle = /(\s+\|\s+MISSAV-J)$/i.test(pageTitle)
+            ? pageTitle.replace(/(\s+\|\s+MISSAV-J)$/i, ` (Page ${pageNum})$1`)
+            : `${pageTitle} (Page ${pageNum})`;
+          pageDesc = `Page ${pageNum} — ${pageDesc}`;
+        }
         
         if (type === 'actor' && nameParam) {
           schemaType = 'ProfilePage';
@@ -3965,7 +4002,8 @@ async function handleRequest(context) {
               "height": 192
             },
             "sameAs": [
-              "https://t.me/missav_jav_english"
+              "https://t.me/missav_jav_english",
+              "https://t.me/s/missav_jav_english"
             ]
           };
 

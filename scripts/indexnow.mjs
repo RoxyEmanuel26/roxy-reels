@@ -1,11 +1,18 @@
 /**
- * MISSAV-J — IndexNow Submission Protocol (Bing, Yandex, Seznam, Naver)
- * 
+ * MISSAV-J — IndexNow Delta Streaming Protocol (Bing, Yandex, Seznam, Naver)
+ *
+ * Menggunakan single-URL Streaming Mode (GET /indexnow?url=...) khusus untuk URL
+ * delta yang benar-benar baru atau baru di-enrich — menghindari peringatan
+ * "Avoid IndexNow Batch Mode" di Bing Webmaster sekaligus menghemat kuota Worker.
+ *
  * Penggunaan:
- *   node scripts/indexnow.mjs
+ *   node scripts/indexnow.mjs --write-delta=/tmp/indexnow-delta.json --max-urls=50
+ *   node scripts/indexnow.mjs --delta-file=/tmp/indexnow-delta.json --delay-ms=350
+ *   node scripts/indexnow.mjs --max-urls=25 --dry-run
  *   npm run seo:indexnow
  */
 
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,8 +52,17 @@ const STATIC_CRITICAL_URLS = [
   `https://${HOST}/en/contact`
 ];
 
+const DELTA_CORE_HUB_URLS = [
+  `https://${HOST}/en/`,
+  `https://${HOST}/en/trending`,
+  `https://${HOST}/en/recent`
+];
+
 const MAX_INDEXNOW_BATCH = 10000;
 const DEFAULT_RECENT_WATCH_LIMIT = 500;
+const DEFAULT_STREAM_MAX_URLS = 50;
+const DEFAULT_MANUAL_STREAM_MAX_URLS = 25;
+const DEFAULT_STREAM_DELAY_MS = 350;
 
 /**
  * Loads a map of video ID -> canonical <loc> URL from generated video sitemaps
@@ -116,38 +132,234 @@ export function buildIndexNowUrls({
   return urls.slice(0, MAX_INDEXNOW_BATCH);
 }
 
-export async function submitIndexNow(urls = buildIndexNowUrls()) {
-  const payload = {
-    host: HOST,
-    key: KEY,
-    keyLocation: KEY_LOCATION,
-    urlList: urls
+/**
+ * Extracts only genuinely added/newly-enriched canonical /en/ URLs from a git diff
+ * (or supplied diffText) for IndexNow Streaming Mode.
+ */
+export function extractDeltaUrlsFromDiff(diffText, {
+  sitemapDir = path.resolve('sitemaps'),
+  maxUrls = DEFAULT_STREAM_MAX_URLS
+} = {}) {
+  const limit = Math.max(1, Math.min(200, Number(maxUrls) || DEFAULT_STREAM_MAX_URLS));
+  if (!diffText || typeof diffText !== 'string') return [];
+
+  const canonicalById = loadCanonicalWatchUrlsById(sitemapDir);
+  const newVideoMap = new Map();
+  const newlyEnrichedIds = new Set();
+
+  for (const line of diffText.split(/\r?\n/)) {
+    if (!line.startsWith('+') || line.startsWith('+++')) continue;
+    const locMatch = line.match(/^\+\s*<loc>(https:\/\/www\.missav-j\.com\/en\/[^<]+)<\/loc>/);
+    if (locMatch) {
+      const url = locMatch[1].trim();
+      const idMatch = url.match(/-(\d+)$/);
+      const sortId = idMatch ? Number(idMatch[1]) : 0;
+      if (!newVideoMap.has(url)) newVideoMap.set(url, sortId);
+      continue;
+    }
+    const enrichedIdMatch = line.match(/^\+\s*"video_id"\s*:\s*"(\d+)"/);
+    if (enrichedIdMatch) {
+      newlyEnrichedIds.add(enrichedIdMatch[1]);
+    }
+  }
+
+  const ordered = [];
+  const seen = new Set();
+  const pushUnique = (u) => {
+    if (!u || seen.has(u) || ordered.length >= limit) return;
+    if (!u.startsWith(`https://${HOST}/en/`)) return;
+    seen.add(u);
+    ordered.push(u);
   };
 
-  console.log(`[IndexNow] Menyiapkan submit ${urls.length} URLs ke IndexNow API...`);
-
-  try {
-    const response = await fetch('https://api.indexnow.org/IndexNow', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8'
-      },
-      body: JSON.stringify(payload)
-    });
-
-    console.log(`[IndexNow] Status Respons: ${response.status} ${response.statusText}`);
-    if (response.status === 200 || response.status === 202) {
-      console.log('✅ Berhasil di-submit ke IndexNow (Bing & Search Engine partner)!');
-    } else {
-      const text = await response.text();
-      console.log(`[IndexNow Feedback]: ${text}`);
-    }
-  } catch (err) {
-    console.error('❌ Gagal submit ke IndexNow:', err.message);
+  // Refresh main discovery hubs first only when catalog videos changed
+  if (newVideoMap.size > 0 || newlyEnrichedIds.size > 0) {
+    for (const hub of DELTA_CORE_HUB_URLS) pushUnique(hub);
   }
+
+  // Prioritize newest added video watch URLs
+  const sortedNewVideos = [...newVideoMap.entries()].sort((a, b) => b[1] - a[1]);
+  for (const [url] of sortedNewVideos) pushUnique(url);
+
+  // Then newly AI-enriched video URLs mapped to canonical sitemap <loc>
+  const sortedEnrichedIds = [...newlyEnrichedIds].sort((a, b) => Number(b) - Number(a));
+  for (const id of sortedEnrichedIds) {
+    const canonical = canonicalById.get(String(id));
+    if (canonical) pushUnique(canonical);
+  }
+
+  return ordered;
+}
+
+export function extractDeltaUrlsFromGit({
+  sitemapDir = path.resolve('sitemaps'),
+  maxUrls = DEFAULT_STREAM_MAX_URLS,
+  cwd = process.cwd()
+} = {}) {
+  try {
+    const diffText = execFileSync(
+      'git',
+      ['diff', '-U0', '--', 'sitemaps', 'data/seo-enriched-posts.json'],
+      { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+    );
+    return extractDeltaUrlsFromDiff(diffText, { sitemapDir, maxUrls });
+  } catch (err) {
+    console.warn('[IndexNow] Gagal membaca git diff delta:', err?.message || err);
+    return [];
+  }
+}
+
+/**
+ * Builds a small, bounded list of newest URLs for manual streaming invocations
+ * without ever blasting thousands of unchanged URLs in batch mode.
+ */
+export function buildManualStreamUrls({
+  sitemapDir = path.resolve('sitemaps'),
+  maxUrls = DEFAULT_MANUAL_STREAM_MAX_URLS
+} = {}) {
+  const limit = Math.max(1, Math.min(100, Number(maxUrls) || DEFAULT_MANUAL_STREAM_MAX_URLS));
+  const canonicalById = loadCanonicalWatchUrlsById(sitemapDir);
+  const urls = [];
+  const seen = new Set();
+  const pushUnique = (u) => {
+    if (!u || seen.has(u) || urls.length >= limit) return;
+    seen.add(u);
+    urls.push(u);
+  };
+
+  for (const hub of DELTA_CORE_HUB_URLS) pushUnique(hub);
+  const newest = [...canonicalById.entries()].sort((a, b) => Number(b[0]) - Number(a[0]));
+  for (const [, url] of newest) {
+    if (urls.length >= limit) break;
+    pushUnique(url);
+  }
+  return urls;
+}
+
+export function buildStreamingPingUrl(targetUrl) {
+  return `https://api.indexnow.org/indexnow?url=${encodeURIComponent(targetUrl)}&key=${encodeURIComponent(KEY)}&keyLocation=${encodeURIComponent(KEY_LOCATION)}`;
+}
+
+/**
+ * Streams URLs individually via IndexNow GET /indexnow?url=... with gentle pacing
+ * so Bing classifies submissions as Streaming Mode rather than Batch Mode.
+ */
+export async function streamIndexNowUrls(urls, {
+  delayMs = DEFAULT_STREAM_DELAY_MS,
+  fetchImpl = globalThis.fetch,
+  dryRun = false,
+  maxUrls = DEFAULT_STREAM_MAX_URLS
+} = {}) {
+  const limit = Math.max(1, Math.min(200, Number(maxUrls) || DEFAULT_STREAM_MAX_URLS));
+  const uniqueUrls = [...new Set((Array.isArray(urls) ? urls : []).filter(u => typeof u === 'string' && u.startsWith(`https://${HOST}/`)))].slice(0, limit);
+
+  if (uniqueUrls.length === 0) {
+    console.log('[IndexNow Stream] Tidak ada URL delta untuk dikirim.');
+    return { attempted: 0, succeeded: 0, failed: 0, rateLimited: false, urls: [] };
+  }
+
+  console.log(`[IndexNow Stream] ${dryRun ? '[DRY-RUN] ' : ''}Menyiapkan stream ${uniqueUrls.length} URL (single-URL GET, jeda ${delayMs}ms)...`);
+
+  let attempted = 0;
+  let succeeded = 0;
+  let failed = 0;
+  let rateLimited = false;
+
+  for (let i = 0; i < uniqueUrls.length; i++) {
+    const targetUrl = uniqueUrls[i];
+    const pingUrl = buildStreamingPingUrl(targetUrl);
+    attempted += 1;
+
+    if (dryRun) {
+      succeeded += 1;
+      continue;
+    }
+
+    try {
+      const response = await fetchImpl(pingUrl, { method: 'GET' });
+      if (response.status === 200 || response.status === 202) {
+        succeeded += 1;
+      } else if (response.status === 429) {
+        failed += 1;
+        rateLimited = true;
+        console.warn(`[IndexNow Stream] HTTP 429 rate-limited setelah ${succeeded} URL; menghentikan stream dengan aman.`);
+        break;
+      } else {
+        failed += 1;
+        const text = await response.text().catch(() => '');
+        console.warn(`[IndexNow Stream] HTTP ${response.status} untuk ${targetUrl}: ${text.slice(0, 120)}`);
+      }
+    } catch (err) {
+      failed += 1;
+      console.warn(`[IndexNow Stream] Error untuk ${targetUrl}:`, err?.message || err);
+    }
+
+    if (delayMs > 0 && i + 1 < uniqueUrls.length) {
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+    }
+  }
+
+  console.log(`[IndexNow Stream] Selesai: ${succeeded}/${attempted} sukses, gagal=${failed}${rateLimited ? ' (stopped on 429)' : ''}.`);
+  return { attempted, succeeded, failed, rateLimited, urls: uniqueUrls };
+}
+
+export async function submitIndexNow(urls = buildManualStreamUrls(), options = {}) {
+  return streamIndexNowUrls(urls, options);
+}
+
+function parseCliArgs(argv) {
+  const opts = {
+    writeDelta: '',
+    deltaFile: '',
+    maxUrls: null,
+    delayMs: DEFAULT_STREAM_DELAY_MS,
+    dryRun: false
+  };
+  for (const arg of argv) {
+    if (arg.startsWith('--write-delta=')) opts.writeDelta = arg.slice('--write-delta='.length);
+    else if (arg.startsWith('--delta-file=')) opts.deltaFile = arg.slice('--delta-file='.length);
+    else if (arg.startsWith('--max-urls=')) opts.maxUrls = Number(arg.slice('--max-urls='.length)) || null;
+    else if (arg.startsWith('--delay-ms=')) opts.delayMs = Math.max(0, Number(arg.slice('--delay-ms='.length)) || 0);
+    else if (arg === '--dry-run') opts.dryRun = true;
+  }
+  return opts;
 }
 
 const isCliEntry = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isCliEntry) {
-  submitIndexNow();
+  const cli = parseCliArgs(process.argv.slice(2));
+  if (cli.writeDelta) {
+    const maxUrls = cli.maxUrls || DEFAULT_STREAM_MAX_URLS;
+    const urls = extractDeltaUrlsFromGit({ maxUrls });
+    fs.mkdirSync(path.dirname(path.resolve(cli.writeDelta)), { recursive: true });
+    fs.writeFileSync(
+      cli.writeDelta,
+      JSON.stringify({ generatedAt: new Date().toISOString(), count: urls.length, urls }, null, 2),
+      'utf8'
+    );
+    console.log(`[IndexNow Delta] Ditulis ${urls.length} URL ke ${cli.writeDelta}`);
+  } else if (cli.deltaFile) {
+    let urls = [];
+    if (fs.existsSync(cli.deltaFile)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(cli.deltaFile, 'utf8'));
+        if (Array.isArray(parsed?.urls)) urls = parsed.urls;
+      } catch (err) {
+        console.warn('[IndexNow Delta] Gagal membaca delta file:', err?.message || err);
+      }
+    }
+    await streamIndexNowUrls(urls, {
+      maxUrls: cli.maxUrls || DEFAULT_STREAM_MAX_URLS,
+      delayMs: cli.delayMs,
+      dryRun: cli.dryRun
+    });
+  } else {
+    const maxUrls = cli.maxUrls || DEFAULT_MANUAL_STREAM_MAX_URLS;
+    const urls = buildManualStreamUrls({ maxUrls });
+    await streamIndexNowUrls(urls, {
+      maxUrls,
+      delayMs: cli.delayMs,
+      dryRun: cli.dryRun
+    });
+  }
 }

@@ -54,9 +54,8 @@ jobs:
           SITEMAP_MAX_VIDEOS: '15000'
         run: node generate_sitemap.js
 
-      - name: Submit latest URLs to IndexNow (Bing & Yandex)
-        run: |
-          node scripts/indexnow.mjs || echo "IndexNow submission completed with soft fallback"
+      - name: Generate static RSS 2.0 & JSON syndication feeds
+        run: node scripts/generate-feeds.mjs --limit=100
 
       - name: Auto-post daily featured highlight to Twitter/X
         # Disabled: X API requires paid tier (per owner decision)
@@ -83,12 +82,16 @@ jobs:
         id: changes
         shell: bash
         run: |
-          if git diff --quiet -- sitemaps api assets/seo functions/[[catchall]].js data/seo-enriched-posts.json data/twitter-history.json; then
+          if git diff --quiet -- sitemaps api assets/seo functions/[[catchall]].js data/seo-enriched-posts.json data/twitter-history.json data/telegram-history.json feed.xml feed.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "Sitemap, enriched data, and Twitter history are already current."
+            echo "Sitemap, feeds, enriched data, and social history are already current."
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Extract IndexNow delta URLs
+        if: steps.changes.outputs.changed == 'true'
+        run: node scripts/indexnow.mjs --write-delta=/tmp/indexnow-delta.json --max-urls=50
 
       - name: Commit and push sitemap and AI SEO updates
         if: steps.changes.outputs.changed == 'true'
@@ -96,8 +99,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- sitemaps api assets/seo functions/[[catchall]].js data/seo-enriched-posts.json data/twitter-history.json
-          git commit -m "chore(catalog): daily sitemap, AI SEO & Twitter update $(date -u +%F)"
+          git add -- sitemaps api assets/seo functions/[[catchall]].js data/seo-enriched-posts.json data/twitter-history.json feed.xml feed.json
+          git commit -m "chore(catalog): daily sitemap, feeds & AI SEO update $(date -u +%F)"
           git push origin HEAD:main
 
       - name: Verify Cloudflare Pages deployment
@@ -108,6 +111,19 @@ jobs:
           LATEST_THUMBNAIL: ${{ steps.generate.outputs.latest_thumbnail }}
           LATEST_PLAYER: ${{ steps.generate.outputs.latest_player }}
         run: node scripts/smoke_sitemap.mjs
+
+      - name: Stream delta URLs to IndexNow (Bing & Yandex)
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          node scripts/indexnow.mjs --delta-file=/tmp/indexnow-delta.json --max-urls=50 --delay-ms=350 || echo "IndexNow streaming completed with soft fallback"
+
+      - name: Auto-post daily highlights to public Telegram channel (if configured)
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+        run: |
+          node scripts/telegram-poster.mjs --delta-file=/tmp/indexnow-delta.json --limit=2 || echo "Telegram poster completed with soft fallback"
 
       - name: Publish workflow summary
         if: always()

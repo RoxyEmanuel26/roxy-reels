@@ -27,6 +27,7 @@
   Link: </.well-known/agent-skills/index.json>; rel="describedby"; type="application/json"
   Link: </llms.txt>; rel="describedby"; type="text/plain"
   Link: </sitemaps/sitemap_index.xml>; rel="sitemap"; type="application/xml"
+  Link: </feed.xml>; rel="alternate"; type="application/rss+xml"
   Cache-Control: no-store, no-cache
   Vary: CF-IPCountry, Cookie
 
@@ -55,6 +56,16 @@
   Cache-Control: public, max-age=86400, stale-while-revalidate=43200
   CDN-Cache-Control: public, max-age=86400
   Content-Type: application/xml; charset=utf-8
+
+# === Static Syndication Feeds (RSS 2.0 & JSON Feed — 0 Worker invocations) ===
+/feed.xml
+  Cache-Control: public, max-age=43200, stale-while-revalidate=43200
+  CDN-Cache-Control: public, max-age=43200
+  Content-Type: application/rss+xml; charset=utf-8
+/feed.json
+  Cache-Control: public, max-age=43200, stale-while-revalidate=43200
+  CDN-Cache-Control: public, max-age=43200
+  Content-Type: application/feed+json; charset=utf-8
 
 # FIX: Hapus rule global /api/* yang meng-cache SEMUA endpoint API selama 7 hari.
 # Ini sangat berbahaya: jika ada endpoint dinamis (search, user session, dll.)
