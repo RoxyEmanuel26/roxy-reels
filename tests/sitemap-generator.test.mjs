@@ -358,3 +358,23 @@ test('buildImageProxyUrl rewrites broken d.surrit.mrstcdn.store to d.surrit.com 
   const working = 'https://fourhoi.mrstcdn.store/fns-168/cover-n.jpg';
   assert.equal(buildImageProxyUrl(working), `https://www.missav-j.com/img/${Buffer.from(working).toString('base64url')}.jpg`);
 });
+
+test('deduplicateExactVideoClones catches empty-code clones via leading title code while preserving distinct editions', async () => {
+  const mod = await import('../generate_sitemap.js');
+  const { deduplicateExactVideoClones } = mod.default || mod;
+
+  const input = [
+    post(12301, { code: 'CUS-2572', slug: 'cus-2572-sample-release', title: 'CUS-2572 Sample Release' }),
+    post(123737, { code: '', slug: 'cus-2572-sample-release-2', title: 'CUS-2572 Sample Release' }),
+    post(123283, { code: 'OFTR-014', slug: 'oftr-014-sample-game', title: 'OFTR-014 Sample Game' }),
+    post(123809, { code: '', slug: 'oftr-014-sample-game-2', title: 'OFTR-014 Sample Game' }),
+    post(123999, { code: '', slug: 'oftr-014-sample-game-uncensored-leak', title: 'OFTR-014 Sample Game Uncensored Leak' })
+  ];
+
+  const dedup = deduplicateExactVideoClones(input);
+  assert.equal(dedup.skippedCount, 2);
+  assert.deepEqual(dedup.posts.map(p => p.id).sort((a, b) => a - b), [12301, 123283, 123999]);
+  assert.equal(dedup.canonicalMap['123737'], 'cus-2572-sample-release-12301');
+  assert.equal(dedup.canonicalMap['123809'], 'oftr-014-sample-game-123283');
+  assert.equal(dedup.canonicalMap['123999'], undefined, 'Distinct uncensored-leak edition must stay separate');
+});

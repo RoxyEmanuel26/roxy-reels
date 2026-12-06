@@ -12,10 +12,10 @@ const VALID_LANGS = ['zh-TW', 'zh-CN', 'en', 'ja', 'ko', 'ms', 'th', 'de', 'fr',
 // Social preview crawlers do not execute the client-side metadata updater. They
 // must receive complete, stable metadata in the first HTML response.
 const SOCIAL_CRAWLER_REGEX = /Twitterbot|facebookexternalhit|Facebot|LinkedInBot|TelegramBot|Discordbot|Slackbot|WhatsApp/i;
-const SEARCH_CRAWLER_REGEX = /Googlebot|Google-InspectionTool|GoogleOther|AdsBot-Google|Mediapartners-Google|Storebot-Google|Google-Read-Aloud|APIs-Google|bingbot|BingPreview|adidxbot|MicrosoftPreview|Slurp|DuckDuckBot|Baiduspider|YandexBot|YandexMobileBot|YandexVideo|YandexImages|YandexAccessibilityBot|YandexRenderResourcesBot|YandexWebmaster|Sogou|Exabot|ia_archiver|Applebot|GPTBot|ChatGPT-User|PerplexityBot|ClaudeBot|anthropic-ai|cohere-ai/i;
+const SEARCH_CRAWLER_REGEX = /Googlebot|Google-InspectionTool|GoogleOther|AdsBot-Google|Mediapartners-Google|Storebot-Google|Google-Read-Aloud|APIs-Google|bingbot|BingPreview|adidxbot|MicrosoftPreview|msnbot|msnbot-media|BingLocalSearch|Slurp|DuckDuckBot|Baiduspider|YandexBot|YandexMobileBot|YandexVideo|YandexImages|YandexAccessibilityBot|YandexRenderResourcesBot|YandexWebmaster|Sogou|Exabot|ia_archiver|Applebot|GPTBot|ChatGPT-User|PerplexityBot|ClaudeBot|anthropic-ai|cohere-ai/i;
 const COMMERCIAL_CRAWLER_REGEX = /AhrefsBot|SemrushBot|MJ12bot|DotBot|DataForSeoBot|PetalBot|BLEXBot|ZoominfoBot|MegaIndex|Bytespider|Amazonbot|Barkrowler|MauiBot|SeznamBot|CriteoBot/i;
 const TRACKING_PARAM_REGEX = /^(?:ref|utm_[a-z0-9_]+|fbclid|gclid|dclid|msclkid|_ga|cb)$/i;
-const SSR_CACHE_VERSION = 'v2.8.113';
+const SSR_CACHE_VERSION = 'v2.8.114';
 const ENRICHED_SHARD_SIZE = 10000;
 const ENRICHED_BUCKET_CACHE = new Map();
 let CACHED_DUPLICATE_CANONICAL_MAP = null;
@@ -116,6 +116,24 @@ function formatConciseWatchSeoTitle(fullTitle, { editionLabel = '', maxLength = 
   slice = slice.replace(/[\s\-–—,:;|/(\[]+$/g, '').trim();
   if (!slice) slice = core.slice(0, Math.max(8, maxCoreLen - 1)).trim();
   return `${slice}…${reservedEdition}${brandSuffix}`;
+}
+
+/**
+ * Trims overly long non-enriched meta descriptions (>160 chars) cleanly on a
+ * word boundary so search engines (Bing/Google) display complete summaries
+ * without mid-word truncation while preserving leading release codes.
+ */
+function formatConciseMetaDesc(text, maxLength = 160) {
+  const raw = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!raw || raw.length <= maxLength) return raw;
+  let slice = raw.slice(0, Math.max(24, maxLength - 1));
+  const lastSpace = slice.lastIndexOf(' ');
+  if (lastSpace > Math.floor(maxLength * 0.55)) {
+    slice = slice.slice(0, lastSpace);
+  }
+  slice = slice.replace(/[\s\-–—,:;|/(\[]+$/g, '').trim();
+  if (!slice) slice = raw.slice(0, Math.max(24, maxLength - 1)).trim();
+  return `${slice}…`;
 }
 
 // Match the canonical English slug emitted by generate_sitemap.js. Locale
@@ -620,6 +638,26 @@ function normalizeCanonicalRouteRedirect(url, pathname, isGet) {
   // Only /watch supports an extra slug segment; /actors/foo must remain 404.
   if (extraSlug && lowerRoute !== 'watch') return null;
 
+  // Bare non-localized public listing/directory routes (/recent, /trending, /category?name=...)
+  // redirect 301 in one hop to /en/<route> so they never serve duplicate 200 OK pages alongside /en/.
+  // Note: /watch stays handled by the Watch branch (single-hop canonical slug redirect), and
+  // /history & /watch-later are excluded via _routes.json.
+  const BARE_CANONICAL_ROUTES = new Set([
+    'trending', 'recent', 'actors', 'popular-actors',
+    'categories', 'studios', 'actor', 'category', 'studio', 'tag', 'search'
+  ]);
+  if (!rawLang && BARE_CANONICAL_ROUTES.has(lowerRoute)) {
+    return new Response(null, {
+      status: 301,
+      headers: {
+        'Location': `${url.origin}/en/${lowerRoute}${url.search}`,
+        'Cache-Control': 'public, max-age=86400',
+        'X-Edge-Mode': 'BARE-ROUTE-REDIRECT',
+        'X-Cache-Status': 'BYPASS'
+      }
+    });
+  }
+
   let canonicalLangPrefix = '';
   let langCaseChanged = false;
   if (rawLang) {
@@ -643,6 +681,102 @@ function normalizeCanonicalRouteRedirect(url, pathname, isGet) {
       'X-Edge-Mode': edgeMode
     }
   });
+}
+
+/**
+ * O(1), 0-upstream canonical redirects for taxonomy aliases, HTML-entity names,
+ * empty taxonomy hubs, and curated tag->category consolidation.
+ * Runs BEFORE serveHumanShell() so all visitors & crawlers (including msnbot/headless)
+ * receive 301 instead of a 200 OK homepage shell on alias URLs like /en/studio?name=Prestige.
+ */
+function resolveStaticTaxonomyRedirect(url, activeLang, type, isKnownCrawler) {
+  if (!['actor', 'category', 'studio', 'tag'].includes(type)) return null;
+  const nameParam = (url.searchParams.get('name') || '').trim();
+  const pageNum = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
+
+  if (!nameParam) {
+    const hubDest = type === 'actor' ? 'actors' : (type === 'studio' ? 'studios' : 'categories');
+    return new Response(null, {
+      status: 301,
+      headers: {
+        'Location': `${url.origin}/${activeLang}/${hubDest}`,
+        'Cache-Control': 'public, max-age=86400',
+        'X-Edge-Mode': 'TAXONOMY-HUB-REDIRECT',
+        'X-Cache-Status': 'BYPASS'
+      }
+    });
+  }
+
+  const decodedNameParam = decodeBasicEntities(nameParam);
+  if (decodedNameParam && decodedNameParam !== nameParam) {
+    const targetBase = `${url.origin}/${activeLang}/${type}?name=${encodeURIComponent(decodedNameParam)}`;
+    const targetLoc = pageNum > 1 ? appendPageQueryParam(targetBase, pageNum) : targetBase;
+    return new Response(null, {
+      status: 301,
+      headers: {
+        'Location': targetLoc,
+        'Cache-Control': 'public, max-age=86400',
+        'X-Edge-Mode': 'TAXONOMY-ENTITY-REDIRECT',
+        'X-Cache-Status': 'BYPASS'
+      }
+    });
+  }
+
+  if (type === 'studio') {
+    const aliasedStudio = resolveStudioAlias(decodedNameParam);
+    if (aliasedStudio && aliasedStudio !== nameParam) {
+      const targetBase = `${url.origin}/${activeLang}/studio?name=${encodeURIComponent(aliasedStudio)}`;
+      const targetLoc = pageNum > 1 ? appendPageQueryParam(targetBase, pageNum) : targetBase;
+      return new Response(null, {
+        status: 301,
+        headers: {
+          'Location': targetLoc,
+          'Cache-Control': 'public, max-age=86400',
+          'X-Edge-Mode': 'STUDIO-ALIAS-REDIRECT',
+          'X-Cache-Status': 'BYPASS'
+        }
+      });
+    }
+  }
+
+  if (type === 'category' || type === 'tag') {
+    const aliasedCategory = resolveCategoryAlias(decodedNameParam);
+    if (
+      isKnownCrawler &&
+      type === 'tag' &&
+      aliasedCategory &&
+      !NOISE_CATEGORIES.has(aliasedCategory.toLowerCase()) &&
+      CURATED_CATEGORIES_SET.size > 0 &&
+      CURATED_CATEGORIES_SET.has(aliasedCategory.toLowerCase())
+    ) {
+      const targetBase = `${url.origin}/en/category?name=${encodeURIComponent(aliasedCategory)}`;
+      const targetLoc = pageNum > 1 ? appendPageQueryParam(targetBase, pageNum) : targetBase;
+      return new Response(null, {
+        status: 301,
+        headers: {
+          'Location': targetLoc,
+          'Cache-Control': 'public, max-age=86400',
+          'X-Edge-Mode': 'TAG-TO-CATEGORY-REDIRECT',
+          'X-Cache-Status': 'BYPASS'
+        }
+      });
+    }
+    if (aliasedCategory && aliasedCategory !== decodedNameParam) {
+      const targetBase = `${url.origin}/${activeLang}/${type}?name=${encodeURIComponent(aliasedCategory)}`;
+      const targetLoc = pageNum > 1 ? appendPageQueryParam(targetBase, pageNum) : targetBase;
+      return new Response(null, {
+        status: 301,
+        headers: {
+          'Location': targetLoc,
+          'Cache-Control': 'public, max-age=86400',
+          'X-Edge-Mode': 'CATEGORY-ALIAS-REDIRECT',
+          'X-Cache-Status': 'BYPASS'
+        }
+      });
+    }
+  }
+
+  return null;
 }
 
 const LEGAL_SSR_HTML = {
@@ -1978,24 +2112,24 @@ const SEO_I18N = {
   en: {
     home: { t: "MISSAV-J | Watch Free HD JAV Online — 120,000+ Videos Daily", d: "Stream 120,000+ HD JAV videos free on MISSAV-J with daily updates, English subtitles, Uncensored Leak releases, top actresses, and studio catalogs." },
     actor: { t: "%s JAV Videos & Filmography | MISSAV-J", d: "Watch HD JAV videos starring %s free online on MISSAV-J. Browse verified release codes, full filmography, studios, and daily HD updates." },
-    category: { t: "Watch %s JAV Videos Free HD | MISSAV-J", d: "Stream the latest %s JAV videos in HD online free on MISSAV-J. Explore curated release codes, top actresses, and daily updates." },
-    tag: { t: "#%s Tagged JAV Videos Free HD | MISSAV-J", d: "Browse HD JAV videos tagged \"%s\" on MISSAV-J with verified release codes, cast credits, and daily catalog updates." },
-    studio: { t: "%s Studio JAV Videos Free HD | MISSAV-J", d: "Explore official %s studio JAV releases on MISSAV-J. Stream verified %s release codes in HD free with daily catalog updates." },
-    trending: { t: "Trending JAV Videos — Most Watched HD | MISSAV-J", d: "Watch the most popular and most viewed HD JAV videos trending today on MISSAV-J, updated daily." },
-    recent: { t: "New JAV Releases Today — Daily HD Updates | MISSAV-J", d: "Watch today's newest JAV release codes added daily on MISSAV-J with HD streaming, English subtitles, and uncensored editions." },
-    actors: { t: "JAV Actresses Directory (2,400+ Stars) | MISSAV-J", d: "Browse 2,400+ JAV actresses alphabetically on MISSAV-J with filmography links, Japanese names, and HD streaming catalogs." },
-    popular_actors: { t: "Most Popular JAV Actresses & Top Ranked Stars | MISSAV-J", d: "Discover the most popular and top-ranked Japanese AV actresses on MISSAV-J with curated HD filmographies and trending releases." },
-    categories: { t: "JAV Genres & Categories Directory | MISSAV-J", d: "Explore 390+ JAV categories including Uncensored, English Subtitles, 4K HD, Cosplay, and Mature genres on MISSAV-J." },
-    studios: { t: "Top JAV Studios & Labels Catalog | MISSAV-J", d: "Browse official JAV studios on MISSAV-J including S1, Madonna, Moody's, SOD, IdeaPocket, Attackers, Prestige, and FALENO." },
-    search: { t: "Search Results | MISSAV-J", d: "Search results for free HD JAV videos on MISSAV-J." },
-    history: { t: "Session History | MISSAV-J", d: "Your recently watched JAV videos on MISSAV-J." },
-    watch_later: { t: "Watch Later | MISSAV-J", d: "Your saved JAV videos to watch later on MISSAV-J." },
-    dmca: { t: "DMCA Copyright Notice & Policy | MISSAV-J", d: "MISSAV-J Digital Millennium Copyright Act (DMCA) policy. How to submit copyright complaints and content removal requests." },
-    2257: { t: "18 U.S.C. 2257 Record-Keeping Compliance | MISSAV-J", d: "18 U.S.C. 2257 compliance statement. All performers appearing on MISSAV-J were 18 years of age or older at production time." },
-    privacy_policy: { t: "Privacy Policy | MISSAV-J", d: "MISSAV-J Privacy Policy. Learn how we handle cookies, respect user privacy, and maintain compliance standards." },
-    terms: { t: "Terms of Service & User Agreement | MISSAV-J", d: "MISSAV-J Terms of Service. Review website terms of use, content disclaimers, and user obligations." },
-    contact: { t: "Contact Us & Business Partnerships | MISSAV-J", d: "Contact MISSAV-J for advertising inquiries, banner sponsorships, content reporting, and support." },
-    default: { t: "MISSAV-J | Watch Free HD JAV Online", d: "Stream 120,000+ HD JAV videos free on MISSAV-J with daily updates." }
+    category: { t: "Watch %s JAV Videos Free HD | MISSAV-J", d: "Stream the latest %s JAV videos in HD online free on MISSAV-J. Explore curated release codes, top actresses, English subtitles, and daily updates." },
+    tag: { t: "#%s Tagged JAV Videos Free HD | MISSAV-J", d: "Browse HD JAV videos tagged \"%s\" on MISSAV-J with verified release codes, cast credits, studio listings, and fast free daily catalog updates." },
+    studio: { t: "%s Studio JAV Videos Free HD | MISSAV-J", d: "Explore official %s studio JAV releases on MISSAV-J. Stream verified %s codes free in HD with actress credits and daily catalog updates." },
+    trending: { t: "Trending JAV Videos — Most Watched HD | MISSAV-J", d: "Watch the most popular and most viewed HD JAV videos trending today on MISSAV-J, ranked by real viewer interest with English subtitles and daily updates." },
+    recent: { t: "New JAV Releases Today — Daily HD Updates | MISSAV-J", d: "Watch today's newest JAV release codes added daily on MISSAV-J with instant HD streaming, English subtitles, Uncensored Leak editions, and full cast info." },
+    actors: { t: "JAV Actresses Directory (2,400+ Stars) | MISSAV-J", d: "Browse 2,400+ JAV actresses alphabetically on MISSAV-J with verified filmography links, Japanese names, studio credits, and free HD streaming catalogs." },
+    popular_actors: { t: "Most Popular JAV Actresses & Top Ranked Stars | MISSAV-J", d: "Discover the most popular and top-ranked Japanese AV actresses on MISSAV-J featuring curated HD filmographies, studio hits, and trending daily releases." },
+    categories: { t: "JAV Genres & Categories Directory | MISSAV-J", d: "Explore 390+ curated JAV genres and categories on MISSAV-J including Uncensored Leak, English Subtitles, 4K HD, Cosplay, Mature, and studio collections." },
+    studios: { t: "Top JAV Studios & Labels Catalog | MISSAV-J", d: "Browse official JAV studios and labels on MISSAV-J including S1, Madonna, Moody's, SOD, IdeaPocket, Attackers, PRESTIGE, and FALENO with daily HD updates." },
+    search: { t: "Search Results | MISSAV-J", d: "Search 120,000+ free HD JAV videos on MISSAV-J by release code, actress name, genre, or official studio label with instant catalog filtering and results." },
+    history: { t: "Session History | MISSAV-J", d: "Review your recently watched JAV videos and local session history on MISSAV-J to quickly resume playback across your favorite HD releases anytime." },
+    watch_later: { t: "Watch Later | MISSAV-J", d: "Access your personal Watch Later playlist of saved HD JAV videos on MISSAV-J, stored privately in your browser for quick one-click replay anytime." },
+    dmca: { t: "DMCA Copyright Notice & Policy | MISSAV-J", d: "Read the MISSAV-J Digital Millennium Copyright Act (DMCA) compliance policy, designated copyright contact, and notice-and-takedown submission guidelines." },
+    2257: { t: "18 U.S.C. 2257 Record-Keeping Compliance | MISSAV-J", d: "Read the MISSAV-J 18 U.S.C. 2257 record-keeping compliance statement confirming all performers depicted in indexed third-party content were 18 or older." },
+    privacy_policy: { t: "Privacy Policy | MISSAV-J", d: "Read the MISSAV-J Privacy Policy explaining how we handle standard log files, browser preferences, cookies, third-party ad networks, and user privacy." },
+    terms: { t: "Terms of Service & User Agreement | MISSAV-J", d: "Review the MISSAV-J Terms of Service including our 18+ age requirement, third-party indexing disclaimers, acceptable use rules, and user obligations." },
+    contact: { t: "Contact Us & Business Partnerships | MISSAV-J", d: "Contact the MISSAV-J team for advertising inquiries, banner sponsorships, partnership proposals, content reporting, DMCA notices, and user support." },
+    default: { t: "MISSAV-J | Watch Free HD JAV Online", d: "Stream 120,000+ free HD JAV videos online on MISSAV-J with daily release updates, English subtitles, top actresses, genres, and studio directories." }
   },
   id: {
     home: { t: "MISSAV-J | Nonton JAV HD Gratis — 120.000+ Video Update Harian", d: "Streaming 120.000+ video JAV HD gratis di MISSAV-J dengan update rilis setiap hari, subtitle, edisi Uncensored Leak, daftar aktris top, dan katalog studio." },
@@ -2848,6 +2982,22 @@ async function handleRequest(context) {
     }
   }
 
+  // Fast O(1) taxonomy hub, HTML-entity, studio alias, and category alias redirects
+  // for BOTH humans and crawlers (0 upstream calls) before serving the human shell.
+  if (isGet && isList) {
+    const listLangRaw = isList[1] || 'en';
+    const listType = isList[2];
+    if (VALID_LANGS.includes(listLangRaw) || (!isList[1] && listLangRaw === 'en')) {
+      const staticTaxRedirect = resolveStaticTaxonomyRedirect(
+        url,
+        VALID_LANGS.includes(listLangRaw) ? listLangRaw : 'en',
+        listType,
+        isKnownCrawler
+      );
+      if (staticTaxRedirect) return staticTaxRedirect;
+    }
+  }
+
   if (isCacheableRoute && !isKnownCrawler) {
     const humanPathLangMatch = pathname.match(/^\/([a-z]{2}(?:-[a-z]{2})?)(?:\/|$)/i);
     const humanLang = (humanPathLangMatch && VALID_LANGS.find(l => l.toLowerCase() === humanPathLangMatch[1].toLowerCase())) || 'en';
@@ -2995,6 +3145,8 @@ async function handleRequest(context) {
                 }
                 fullTitle = `${enrichedTitle} — MISSAV-J`;
               }
+            } else {
+              description = formatConciseMetaDesc(description, 160);
             }
 
             let sourceImageUrl = post.thumbnail || '';
@@ -3375,7 +3527,7 @@ async function handleRequest(context) {
               }
 
               const seoFallbackContent = `
-        <div class="seo-fallback" style="display: contents;">
+        <div class="seo-fallback" data-ssr-route="1" style="display: contents;">
           <div style="position: relative; width: 100%; max-width: 960px; aspect-ratio: 16/9; background: #000; margin: 0 0 16px; border-radius: 8px; overflow: hidden;">
             <iframe
               src="${escapeHtml(cleanEmbedUrl)}"
@@ -3473,94 +3625,6 @@ async function handleRequest(context) {
         const activeLang = isLangValid ? lang : 'en';
         const nameParam = (url.searchParams.get('name') || '').trim();
         const pageNum = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
-
-        // Redirect bare taxonomy query routes without ?name= to their directory hubs
-        if (['actor', 'category', 'studio', 'tag'].includes(type) && !nameParam) {
-          const hubDest = type === 'actor' ? 'actors' : (type === 'studio' ? 'studios' : 'categories');
-          return new Response(null, {
-            status: 301,
-            headers: {
-              'Location': `${url.origin}/${activeLang}/${hubDest}`,
-              'Cache-Control': 'public, max-age=86400',
-              'X-Edge-Mode': 'TAXONOMY-HUB-REDIRECT',
-              'X-Cache-Status': 'BYPASS'
-            }
-          });
-        }
-
-        // Normalize raw HTML entities in taxonomy ?name= params (e.g. one&#039;s junior -> one's junior)
-        if (['actor', 'category', 'studio', 'tag'].includes(type) && nameParam) {
-          const decodedNameParam = decodeBasicEntities(nameParam);
-          if (decodedNameParam && decodedNameParam !== nameParam) {
-            const targetBase = `${url.origin}/${activeLang}/${type}?name=${encodeURIComponent(decodedNameParam)}`;
-            const targetLoc = pageNum > 1 ? appendPageQueryParam(targetBase, pageNum) : targetBase;
-            return new Response(null, {
-              status: 301,
-              headers: {
-                'Location': targetLoc,
-                'Cache-Control': 'public, max-age=86400',
-                'X-Edge-Mode': 'TAXONOMY-ENTITY-REDIRECT',
-                'X-Cache-Status': 'BYPASS'
-              }
-            });
-          }
-        }
-
-        // Consolidate legacy studio aliases (e.g. "S1 NO.1 STYLE" -> "S1") with 301
-        if (type === 'studio' && nameParam) {
-          const aliasedStudio = resolveStudioAlias(decodeBasicEntities(nameParam));
-          if (aliasedStudio && aliasedStudio !== nameParam) {
-            const targetBase = `${url.origin}/${activeLang}/studio?name=${encodeURIComponent(aliasedStudio)}`;
-            const targetLoc = pageNum > 1 ? appendPageQueryParam(targetBase, pageNum) : targetBase;
-            return new Response(null, {
-              status: 301,
-              headers: {
-                'Location': targetLoc,
-                'Cache-Control': 'public, max-age=86400',
-                'X-Edge-Mode': 'STUDIO-ALIAS-REDIRECT',
-                'X-Cache-Status': 'BYPASS'
-              }
-            });
-          }
-        }
-
-        // Consolidate dirty scraper-path / duplicate-pair categories & curated tags -> canonical category with 301
-        if ((type === 'category' || type === 'tag') && nameParam) {
-          const decodedCategory = decodeBasicEntities(nameParam);
-          const aliasedCategory = resolveCategoryAlias(decodedCategory);
-          if (
-            type === 'tag' &&
-            aliasedCategory &&
-            !NOISE_CATEGORIES.has(aliasedCategory.toLowerCase()) &&
-            CURATED_CATEGORIES_SET.size > 0 &&
-            CURATED_CATEGORIES_SET.has(aliasedCategory.toLowerCase())
-          ) {
-            const targetBase = `${url.origin}/en/category?name=${encodeURIComponent(aliasedCategory)}`;
-            const targetLoc = pageNum > 1 ? appendPageQueryParam(targetBase, pageNum) : targetBase;
-            return new Response(null, {
-              status: 301,
-              headers: {
-                'Location': targetLoc,
-                'Cache-Control': 'public, max-age=86400',
-                'X-Edge-Mode': 'TAG-TO-CATEGORY-REDIRECT',
-                'X-Cache-Status': 'BYPASS'
-              }
-            });
-          }
-          if (aliasedCategory && aliasedCategory !== decodedCategory) {
-            const targetBase = `${url.origin}/${activeLang}/${type}?name=${encodeURIComponent(aliasedCategory)}`;
-            const targetLoc = pageNum > 1 ? appendPageQueryParam(targetBase, pageNum) : targetBase;
-            return new Response(null, {
-              status: 301,
-              headers: {
-                'Location': targetLoc,
-                'Cache-Control': 'public, max-age=86400',
-                'X-Edge-Mode': 'CATEGORY-ALIAS-REDIRECT',
-                'X-Cache-Status': 'BYPASS'
-              }
-            });
-          }
-        }
 
         // Resolve actual route type from URL pattern
         const typeKey = (type === 'popular-actors') ? 'popular_actors'
@@ -4292,7 +4356,7 @@ async function handleRequest(context) {
 
         // Inject fallback h1 text (+ crawlable actor/category/studio directories, legal content, video catalog)
         const seoFallbackContent = `
-          <div class="seo-fallback" style="display: contents;">
+          <div class="seo-fallback" data-ssr-route="1" style="display: contents;">
             <h1>${escapeHtml(pageTitle)}</h1>
             <p>${escapeHtml(pageDesc)}</p>
             ${hubGuideHtml}

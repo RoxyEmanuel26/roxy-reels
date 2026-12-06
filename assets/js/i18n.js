@@ -4,7 +4,7 @@
  * serta fungsi lokalisasi statik & dinamis untuk seluruh antarmuka SPA.
  */
 
-import ui from './ui.js?v=2.8.113';
+import ui from './ui.js?v=2.8.114';
 
 // 13-language configuration with circular flag icons from /assets/pics
 export const LANGS = [
@@ -598,7 +598,7 @@ const DICTIONARY = {
     pt: 'Assista gratuitamente a mais de 120.000 vídeos JAV em HD no MISSAV-J com atualizações diárias, legendas, Uncensored Leak e catálogo de atrizes.'
   },
   meta_trending_desc: {
-    en: 'Watch the most popular and trending JAV videos right now on MISSAV-J.',
+    en: 'Watch the most popular and most viewed HD JAV videos trending today on MISSAV-J, ranked by real viewer interest with English subtitles and daily updates.',
     id: 'Tonton video JAV paling populer dan trending saat ini di MISSAV-J.',
     'zh-TW': '在 MISSAV-J 上觀看目前最受歡迎和熱門的 JAV 影片。',
     'zh-CN': '在 MISSAV-J 上观看目前最受欢迎和热门的 JAV 视频。',
@@ -613,7 +613,7 @@ const DICTIONARY = {
     pt: 'Assista aos vídeos JAV mais populares e em alta no momento no MISSAV-J.'
   },
   meta_recent_desc: {
-    en: 'Watch the newest and latest JAV video releases on MISSAV-J.',
+    en: 'Watch today\'s newest JAV release codes added daily on MISSAV-J with instant HD streaming, English subtitles, Uncensored Leak editions, and full cast info.',
     id: 'Tonton rilis video JAV terbaru dan teranyar di MISSAV-J.',
     'zh-TW': '在 MISSAV-J 上觀看最新的 JAV 影片發布。',
     'zh-CN': '在 MISSAV-J 上观看最新的 JAV 视频发布。',
@@ -628,7 +628,7 @@ const DICTIONARY = {
     pt: 'Assista aos lançamentos de vídeos JAV mais recentes no MISSAV-J.'
   },
   meta_actors_desc: {
-    en: 'Browse our complete database of JAV actresses and their full video collections.',
+    en: 'Browse 2,400+ JAV actresses alphabetically on MISSAV-J with verified filmography links, Japanese names, studio credits, and free HD streaming catalogs.',
     id: 'Jelajahi basis data lengkap aktris JAV kami dan koleksi video mereka.',
     'zh-TW': '瀏覽我們完整的 JAV 女優數據庫和她們的影片收藏。',
     'zh-CN': '浏览我们完整的 JAV 女优数据库和她们的视频收藏。',
@@ -642,8 +642,23 @@ const DICTIONARY = {
     fil: 'I-browse ang aming kumpletong database ng mga JAV actresses.',
     pt: 'Navegue pelo nosso banco de dados completo de atrizes JAV.'
   },
+  meta_popular_actors_desc: {
+    en: 'Discover the most popular and top-ranked Japanese AV actresses on MISSAV-J featuring curated HD filmographies, studio hits, and trending daily releases.',
+    id: 'Temukan aktris JAV paling populer dan berperingkat teratas di MISSAV-J lengkap dengan filmografi HD pilihan dan rilis harian.',
+    'zh-TW': '探索 MISSAV-J 上最受歡迎與人氣排名前列的日本 AV 女優、精選高畫質作品集與每日熱門新作。',
+    'zh-CN': '探索 MISSAV-J 上最受欢迎与人气排名前列的日本 AV 女优、精选高清作品集与每日热门新作。',
+    ja: 'MISSAV-Jで最も人気のあるトップランクAV女優を探索。高画質出演作リストと最新人気作を毎日更新。',
+    ko: 'MISSAV-J에서 가장 인기 있는 상위권 일본 AV 여배우와 엄선된 HD 필모그래피를 만나보세요.',
+    ms: 'Temui pelakon JAV paling popular dan teratas di MISSAV-J berserta katalog filemografi HD pilihan.',
+    th: 'ค้นหานักแสดงหญิง JAV ยอดนิยมอันดับต้นๆ บน MISSAV-J พร้อมรวมผลงาน HD คัดสรรและอัปเดตทุกวัน',
+    de: 'Entdecken Sie die beliebtesten und bestplatzierten JAV-Darstellerinnen auf MISSAV-J mit kuratierten HD-Filmografien.',
+    fr: 'Découvrez les actrices JAV les plus populaires et mieux classées sur MISSAV-J avec leurs filmographies HD.',
+    vi: 'Khám phá các nữ diễn viên JAV nổi tiếng và được yêu thích nhất trên MISSAV-J cùng danh sách phim HD chọn lọc.',
+    fil: 'Tuklasin ang mga pinakasikat at nangungunang JAV actresses sa MISSAV-J na may curated HD filmographies.',
+    pt: 'Descubra as atrizes JAV mais populares e bem avaliadas no MISSAV-J com filmografias HD selecionadas.'
+  },
   meta_categories_desc: {
-    en: 'Explore all JAV categories, genres, and tags on MISSAV-J.',
+    en: 'Explore 390+ curated JAV genres and categories on MISSAV-J including Uncensored Leak, English Subtitles, 4K HD, Cosplay, Mature, and studio collections.',
     id: 'Jelajahi semua kategori, genre, dan tag JAV di MISSAV-J.',
     'zh-TW': '探索 MISSAV-J 上的所有 JAV 分類、流派和標籤。',
     'zh-CN': '探索 MISSAV-J 上的所有 JAV 分类、流派和标签。',
@@ -658,7 +673,7 @@ const DICTIONARY = {
     pt: 'Explore todas as categorias e gêneros JAV no MISSAV-J.'
   },
   meta_studios_desc: {
-    en: 'Browse videos from top JAV studios and production companies on MISSAV-J.',
+    en: 'Browse official JAV studios and labels on MISSAV-J including S1, Madonna, Moody\'s, SOD, IdeaPocket, Attackers, PRESTIGE, and FALENO with daily HD updates.',
     id: 'Jelajahi video dari studio dan perusahaan produksi JAV teratas di MISSAV-J.',
     'zh-TW': '瀏覽 MISSAV-J 上頂級 JAV 片商的影片。',
     'zh-CN': '浏览 MISSAV-J 上顶级 JAV 片商的视频。',
@@ -673,7 +688,7 @@ const DICTIONARY = {
     pt: 'Navegue por vídeos dos principais estúdios JAV no MISSAV-J.'
   },
   meta_search_desc: {
-    en: 'Search results for premium JAV videos on MISSAV-J.',
+    en: 'Search 120,000+ free HD JAV videos on MISSAV-J by release code, actress name, genre, or official studio label with instant catalog filtering and results.',
     id: 'Hasil pencarian untuk video JAV premium di MISSAV-J.',
     'zh-TW': 'MISSAV-J 上高級 JAV 影片的搜索結果。',
     'zh-CN': 'MISSAV-J 上高级 JAV 视频的搜索结果。',
@@ -688,7 +703,7 @@ const DICTIONARY = {
     pt: 'Resultados da pesquisa por vídeos JAV premium no MISSAV-J.'
   },
   meta_actor_detail_desc: {
-    en: 'Watch JAV videos starring {name} in premium HD on MISSAV-J. Explore the full filmography and profile.',
+    en: 'Watch HD JAV videos starring {name} free online on MISSAV-J. Browse verified release codes, full filmography, studios, and daily HD updates.',
     id: 'Tonton video JAV dari {name} dalam kualitas HD premium di MISSAV-J. Jelajahi profil lengkapnya.',
     'zh-TW': '在 MISSAV-J 上以高級 HD 觀看由 {name} 主演的 JAV 影片。探索完整的影片庫。',
     'zh-CN': '在 MISSAV-J 上以高级 HD 观看由 {name} 主演的 JAV 视频。探索完整的影片库。',
@@ -703,7 +718,7 @@ const DICTIONARY = {
     pt: 'Assista a vídeos JAV com {name} em HD premium no MISSAV-J.'
   },
   meta_category_detail_desc: {
-    en: 'Watch the latest and best {name} JAV videos online for free. Premium high-quality streaming on MISSAV-J.',
+    en: 'Stream the latest {name} JAV videos in HD online free on MISSAV-J. Explore curated release codes, top actresses, English subtitles, and daily updates.',
     id: 'Tonton video JAV {name} terbaru dan terbaik secara online. Streaming kualitas tinggi premium di MISSAV-J.',
     'zh-TW': '在線免費觀看最新最好的 {name} JAV 影片。MISSAV-J 提供高級高品質串流。',
     'zh-CN': '在线免费观看最新最好的 {name} JAV 视频。MISSAV-J 提供高级高质量流媒体。',
@@ -718,7 +733,7 @@ const DICTIONARY = {
     pt: 'Assista aos melhores e mais recentes vídeos JAV {name} online gratuitamente.'
   },
   meta_studio_detail_desc: {
-    en: 'Explore the official collection of {name} JAV videos. High definition streaming for {name} releases.',
+    en: 'Explore official {name} studio JAV releases on MISSAV-J. Stream verified {name} codes free in HD with actress credits and daily catalog updates.',
     id: 'Jelajahi koleksi resmi video JAV {name}. Streaming definisi tinggi untuk rilis {name}.',
     'zh-TW': '探索官方的 {name} JAV 影片收藏。MISSAV-J 提供高畫質串流。',
     'zh-CN': '探索官方的 {name} JAV 视频收藏。MISSAV-J 提供高清流媒体。',
@@ -733,7 +748,7 @@ const DICTIONARY = {
     pt: 'Explore a coleção oficial de vídeos JAV {name} no MISSAV-J.'
   },
   meta_tag_detail_desc: {
-    en: 'Browse videos tagged "{name}" in HD on MISSAV-J.',
+    en: 'Browse HD JAV videos tagged "{name}" on MISSAV-J with verified release codes, cast credits, studio listings, and fast free daily catalog updates.',
     id: 'Jelajahi video dengan tag "{name}" dalam kualitas HD di MISSAV-J.',
     'zh-TW': '在 MISSAV-J 上以 HD 瀏覽標記為「{name}」的影片。',
     'zh-CN': '在 MISSAV-J 上以 HD 浏览标记为“{name}”的视频。',

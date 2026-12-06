@@ -374,15 +374,42 @@ function buildStaticTaxonomyFiles({ actors = [], categories = [], studios = STUD
   return files;
 }
 
+const GENERIC_CODE_PREFIX_REGEX = /^(?:part|vol|ep|episode|top|no|day|year|years|age|best|hot|big|new|ch|ver|v|set)-\d+$/;
+
+function extractLeadingReleaseCode(value) {
+  const normalized = slugify(value);
+  if (!normalized) return '';
+  const fc2Match = normalized.match(/^fc2-(?:ppv-)?(\d{4,8})(?=-|$)/);
+  if (fc2Match) return `fc2-${fc2Match[1]}`;
+  const numericMatch = normalized.match(/^(\d{6}-\d{2,4})(?=-|$)/);
+  if (numericMatch) return numericMatch[1];
+  const hyphenMatch = normalized.match(/^((?:[a-z]+\d{0,4}|\d{1,2}[a-z]{2,6})-[a-z]{0,3}\d{2,8})(?=-|$)/);
+  if (hyphenMatch && !GENERIC_CODE_PREFIX_REGEX.test(hyphenMatch[1])) {
+    return hyphenMatch[1];
+  }
+  return '';
+}
+
+function detectEditionFromPost(post, codeEditionKey) {
+  if (codeEditionKey && codeEditionKey !== 'standard') return codeEditionKey;
+  const probe = `${decodeHtmlEntities(post?.title || '')} ${String(post?.slug || '')}`;
+  for (const rule of EDITION_RULES) {
+    if (rule.titleRegex.test(probe)) return rule.key;
+  }
+  return 'standard';
+}
+
 function scoreCloneCandidate(post, preferredIds) {
   let score = 0;
   if (buildPlayerUrl(post)) score += 100;
   if (buildImageProxyUrl(post.thumbnail)) score += 100;
   if (preferredIds && preferredIds.has(String(post.id))) score += 50;
   if (labels(post.actors).length > 0) score += 20;
+  if (String(post.code || '').trim()) score += 15;
   if (labels(post.studio).length > 0) score += 10;
   if (labels(post.categories).length > 0) score += 5;
   if (parseDuration(post.duration)) score += 5;
+  if (/-[2-9]$/.test(String(post.slug || '').trim())) score -= 5;
   return score;
 }
 
@@ -392,8 +419,9 @@ function deduplicateExactVideoClones(posts, options = {}) {
   const ungrouped = [];
 
   for (const post of posts) {
-    const { baseCode, editionKey } = extractCodeAndEdition(post.code);
-    const normalizedBase = slugify(baseCode);
+    const { baseCode, editionKey: codeEditionKey } = extractCodeAndEdition(post.code);
+    const editionKey = detectEditionFromPost(post, codeEditionKey);
+    const normalizedBase = slugify(baseCode) || extractLeadingReleaseCode(post.title || post.slug || '');
     const normalizedTitle = decodeHtmlEntities(post.title || '')
       .toLowerCase()
       .replace(/\s+/g, ' ')

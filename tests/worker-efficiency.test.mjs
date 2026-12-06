@@ -3067,9 +3067,9 @@ test('traffic breakthrough: concise Watch <title>, semantic card links, WRS SSR 
   assert.match(baseHtml, />Popular Actors<\/span>/);
   assert.doesNotMatch(baseHtml, />(?:Beranda|Populer \(Trending\)|Tonton Nanti|Riwayat Sesi|Aktor Populer|Studio Populer)</);
   assert.doesNotMatch(baseHtml, /title="Toggle Tema"/);
-  assert.match(swSrc, /popular_actors\.js\?v=2\.8\.113/);
-  assert.match(swSrc, /hub-content\.js\?v=2\.8\.113/);
-  assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.113/);
+  assert.match(swSrc, /popular_actors\.js\?v=2\.8\.114/);
+  assert.match(swSrc, /hub-content\.js\?v=2\.8\.114/);
+  assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.114/);
 });
 
 test('noindex discovery guard: client chips link only indexable taxonomies', async () => {
@@ -3181,7 +3181,7 @@ test('noindex discovery guard: client chips link only indexable taxonomies', asy
     assert.ok(routes.exclude.includes('/api/categories.json'));
     assert.match(swSrc, /\/api\/actors\.json['"][\s\S]*ONE_DAY/);
     assert.match(swSrc, /\/api\/categories\.json['"][\s\S]*ONE_DAY/);
-    assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.113/);
+    assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.114/);
     assert.match(playerSrc, /renderTaxonomyLink\(/);
     assert.doesNotMatch(playerSrc, /<a href="\$\{baseHref\}\?name=Other"|<a href="\/\$\{lang\}\/studio\?name=Other"/);
     assert.match(playerSrc, /glamournakedemployee\.com/);
@@ -3486,11 +3486,11 @@ test('curated hub link hygiene: zero 404, 301 alias, or noindex crawl-trap links
   assert.match(categoriesSrc, /role="link"[^>]*taxonomy-link-thin[^>]*data-nav-href="\$\{catHref\}"/);
   assert.match(studiosSrc, /isThinStudio[\s\S]*role="link"[^>]*taxonomy-link-thin[^>]*data-nav-href="\$\{studioHref\}"/);
 
-  // Adsterra & v2.8.113 invariants
+  // Adsterra & v2.8.114 invariants
   assert.match(indexHtml, /sufae\.com/);
   assert.match(indexHtml, /carwheelcn\.com/);
-  assert.match(indexHtml, /app\.js\?v=2\.8\.113/);
-  assert.match(swSrc, /missavj-cache-v2\.8\.113/);
+  assert.match(indexHtml, /app\.js\?v=2\.8\.114/);
+  assert.match(swSrc, /missavj-cache-v2\.8\.114/);
 
   // Chromium GPU black-thumbnail regression guard: prevent idle GPU layer exhaustion & hidden backdrop-filter
   const componentsBuf = await readFile(new URL('assets/css/components.css', ROOT));
@@ -4404,4 +4404,134 @@ test('inbound-link infrastructure: static RSS 2.0 & JSON feeds, Reddit/Markdown/
   assert.match(msg, /FNS-168 Sample &amp; Feature/);
   assert.match(msg, /https:\/\/www\.missav-j\.com\/en\/watch\/fns-168-sample-107269/);
   assert.match(msg, /#EnglishSubtitle/);
+});
+
+test('v2.8.114 Bing identical meta descriptions elimination: bare 301s, msnbot SSR, pre-shell alias 301s, SSR hydration guard, and 145-160 char meta sync', async () => {
+  const { onRequest } = await importSource('functions/[[catchall]].js');
+  const [indexHtml, workerSrc, appSrc, i18nSrc] = await Promise.all([
+    readFile(new URL('index.html', ROOT), 'utf8'),
+    readFile(new URL('functions/[[catchall]].js', ROOT), 'utf8'),
+    readFile(new URL('assets/js/app.js', ROOT), 'utf8'),
+    readFile(new URL('assets/js/i18n.js', ROOT), 'utf8')
+  ]);
+
+  let upstreamCalls = 0;
+  globalThis.caches = { default: new MemoryCache() };
+  globalThis.fetch = async input => {
+    upstreamCalls += 1;
+    const u = String(input);
+    if (u.includes('/posts/99881')) {
+      return new Response(JSON.stringify({
+        id: 99881,
+        code: 'DSOD-001',
+        title: 'DSOD-001 Extremely Long Release Title That Keeps Going Well Beyond Normal Search Snippet Limits Because Of Extended Japanese Translation Phrases And Multiple Cast Credits',
+        slug: 'dsod-001-extremely-long-release-title',
+        actors: ['Actress Alpha', 'Actress Beta'],
+        studio: 'PRESTIGE',
+        categories: ['Wife'],
+        duration: '02:15:00',
+        thumbnail: 'https://d.surrit.com/dsod-001/cover-n.jpg',
+        embed_url: 'https://server.apijav.com/?mvapm_embed=99881'
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u.includes('server.apijav.com/wp-json/myvideo/v1/posts')) {
+      return new Response(JSON.stringify([
+        { id: 99881, code: 'DSOD-001', title: 'DSOD-001 Sample Release', slug: 'dsod-001-sample-release', thumbnail: 'https://d.surrit.com/dsod-001/cover-n.jpg' }
+      ]), { status: 200, headers: { 'Content-Type': 'application/json', 'X-WP-Total': '40', 'X-WP-TotalPages': '2' } });
+    }
+    return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const env = {
+    ASSETS: { fetch: async () => new Response(indexHtml, { status: 200, headers: { 'Content-Type': 'text/html' } }) }
+  };
+
+  // 1. Bare non-localized listing/directory routes return single-hop 301 BARE-ROUTE-REDIRECT with 0 upstream calls
+  const bareCases = [
+    ['https://www.missav-j.com/recent', 'https://www.missav-j.com/en/recent'],
+    ['https://www.missav-j.com/Recent/', 'https://www.missav-j.com/en/recent'],
+    ['https://www.missav-j.com/trending', 'https://www.missav-j.com/en/trending'],
+    ['https://www.missav-j.com/actors', 'https://www.missav-j.com/en/actors'],
+    ['https://www.missav-j.com/category?name=Wife', 'https://www.missav-j.com/en/category?name=Wife']
+  ];
+  for (const [reqUrl, expectedLoc] of bareCases) {
+    const res = await onRequest(makeContext({
+      request: new Request(reqUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)' } }),
+      env
+    }));
+    assert.equal(res.status, 301, `Expected 301 for bare ${reqUrl}`);
+    assert.equal(res.headers.get('X-Edge-Mode'), 'BARE-ROUTE-REDIRECT');
+    assert.equal(res.headers.get('Location'), expectedLoc);
+  }
+
+  // 2. Studio & category alias redirects run BEFORE serveHumanShell for both human and crawler UAs (0 upstream calls)
+  for (const ua of [
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Edg/120.0.0.0',
+    'msnbot/2.0b (+http://search.msn.com/msnbot.htm)'
+  ]) {
+    const studioAliasRes = await onRequest(makeContext({
+      request: new Request('https://www.missav-j.com/en/studio?name=Prestige', { headers: { 'User-Agent': ua } }),
+      env
+    }));
+    assert.equal(studioAliasRes.status, 301, `Expected 301 STUDIO-ALIAS-REDIRECT for UA=${ua}`);
+    assert.equal(studioAliasRes.headers.get('X-Edge-Mode'), 'STUDIO-ALIAS-REDIRECT');
+    assert.equal(studioAliasRes.headers.get('Location'), 'https://www.missav-j.com/en/studio?name=PRESTIGE');
+
+    const catAliasRes = await onRequest(makeContext({
+      request: new Request('https://www.missav-j.com/en/category?name=Kimono%20/%20Yukata', { headers: { 'User-Agent': ua } }),
+      env
+    }));
+    assert.equal(catAliasRes.status, 301);
+    assert.equal(catAliasRes.headers.get('X-Edge-Mode'), 'CATEGORY-ALIAS-REDIRECT');
+    assert.equal(catAliasRes.headers.get('Location'), 'https://www.missav-j.com/en/category?name=Kimono');
+  }
+  assert.equal(upstreamCalls, 0, 'Bare route & static taxonomy alias redirects must perform 0 upstream subrequests');
+
+  // 3. msnbot & BingLocalSearch receive full SEARCH-SSR with data-ssr-route="1" and concise Watch meta desc <= 160 chars
+  for (const ua of [
+    'msnbot/2.0b (+http://search.msn.com/msnbot.htm)',
+    'Mozilla/5.0 (compatible; BingLocalSearch/1.0)'
+  ]) {
+    const recentRes = await onRequest(makeContext({
+      request: new Request('https://www.missav-j.com/en/recent', { headers: { 'User-Agent': ua } }),
+      env
+    }));
+    assert.equal(recentRes.status, 200);
+    assert.equal(recentRes.headers.get('X-Edge-Mode'), 'SEARCH-SSR');
+    const recentHtml = await recentRes.text();
+    assert.match(recentHtml, /<div class="seo-fallback" data-ssr-route="1"/);
+    const recentDesc = (recentHtml.match(/<meta name="description" id="meta-description" content="([^"]*)"/i) || [])[1] || '';
+    assert.ok(recentDesc.length >= 135 && recentDesc.length <= 165, `Expected 135-165 char recent desc, got ${recentDesc.length}`);
+  }
+
+  const watchRes = await onRequest(makeContext({
+    request: new Request('https://www.missav-j.com/en/watch/dsod-001-extremely-long-release-title-99881', {
+      headers: { 'User-Agent': 'msnbot/2.0b (+http://search.msn.com/msnbot.htm)' }
+    }),
+    env
+  }));
+  assert.equal(watchRes.status, 200);
+  const watchHtml = await watchRes.text();
+  assert.match(watchHtml, /<div class="seo-fallback" data-ssr-route="1"/);
+  const watchDesc = (watchHtml.match(/<meta name="description" id="meta-description" content="([^"]*)"/i) || [])[1] || '';
+  assert.ok(watchDesc.length >= 80 && watchDesc.length <= 160, `Expected concise Watch meta desc <= 160 chars, got ${watchDesc.length}`);
+  assert.match(watchDesc, /DSOD-001/);
+
+  // 4. SPA hydration guard, synchronous pre-route updateSEOTags, Watch slug fallback, and zero legacy short strings
+  assert.match(appSrc, /hasAttribute\('data-ssr-route'\)/);
+  assert.match(appSrc, /buildWatchFallbackMetaFromSlug/);
+  assert.doesNotMatch(appSrc, /Watch the latest and most recently uploaded videos\./);
+  assert.doesNotMatch(appSrc, /Watch the best premium JAV streaming\./);
+  const preRouteIdx = appSrc.indexOf('Pre-route SEO tags update failed');
+  const routeThenIdx = appSrc.indexOf('route(routeArg).then(');
+  assert.ok(preRouteIdx > 0 && routeThenIdx > 0 && preRouteIdx < routeThenIdx, 'updateSEOTags must run before async route(routeArg).then()');
+
+  // 5. All SEO_I18N.en & i18n.js EN meta descriptions are unique and within target descriptive length
+  const enBlock = (workerSrc.match(/const SEO_I18N = \{\s*en:\s*\{([\s\S]*?)\n  \},\s*\n  id:/) || [])[1] || '';
+  const enDescs = [...enBlock.matchAll(/(\w+):\s*\{\s*t:\s*"([^"]+)",\s*d:\s*"([^"]+)"\s*\}/g)].map(m => ({ key: m[1], d: m[3] }));
+  assert.ok(enDescs.length >= 19);
+  assert.equal(new Set(enDescs.map(x => x.d)).size, enDescs.length, 'Every SEO_I18N.en description must be unique');
+  for (const { key, d } of enDescs) {
+    assert.ok(d.length >= 130 && d.length <= 160, `SEO_I18N.en.${key} desc length ${d.length} outside 130-160`);
+  }
+  assert.match(i18nSrc, /\bmeta_popular_actors_desc\s*:/);
 });

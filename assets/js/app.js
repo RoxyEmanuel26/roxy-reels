@@ -4,13 +4,13 @@
  * desktop global hotkeys, and playlist in-memory states (Watch Later & Session History).
  */
 
-import ui from './ui.js?v=2.8.113';
-import { renderVideoCard, bindHoverPreviews } from './feed.js?v=2.8.113';
-import i18n from './i18n.js?v=2.8.113';
-import { Analytics } from './analytics.js?v=2.8.113';
-import ReferralSystem from './referral.js?v=2.8.113';
-import { loadIndexableTaxonomies } from './taxonomy-index.js?v=2.8.113';
-import './ads.js?v=2.8.113';
+import ui from './ui.js?v=2.8.114';
+import { renderVideoCard, bindHoverPreviews } from './feed.js?v=2.8.114';
+import i18n from './i18n.js?v=2.8.114';
+import { Analytics } from './analytics.js?v=2.8.114';
+import ReferralSystem from './referral.js?v=2.8.114';
+import { loadIndexableTaxonomies } from './taxonomy-index.js?v=2.8.114';
+import './ads.js?v=2.8.114';
 
 // Initialize Global In-Memory SPA States
 // FIX: Validate Array type — JSON.parse() doesn't throw on non-array values (e.g. string/number),
@@ -445,21 +445,21 @@ function renderStaticLegal(key) {
 
 // In-Memory routing map for SPA page handlers
 const routes = {
-  '/':          () => import('./feed.js?v=2.8.113').then(m => m.init()),
-  '/trending':  () => import('./trending.js?v=2.8.113').then(m => m.init()),
-  '/recent':    () => import('./recent.js?v=2.8.113').then(m => m.init()),
-  '/search':    (q) => import('./search.js?v=2.8.113').then(m => m.init(q || getParam('q'))),
-  '/watch':     (id) => import('./player.js?v=2.8.113').then(m => m.init(id || window.missavJGetCurrentWatchId())),
-  '/category':  () => import('./feed.js?v=2.8.113').then(m => m.init({ category: getParam('name') })),
-  '/actor':     () => import('./feed.js?v=2.8.113').then(m => m.init({ actor: getParam('name') })),
-  '/studio':    () => import('./feed.js?v=2.8.113').then(m => m.init({ studio: getParam('name') })),
-  '/tag':       () => import('./feed.js?v=2.8.113').then(m => m.init({ tag: getParam('name') })),
+  '/':          () => import('./feed.js?v=2.8.114').then(m => m.init()),
+  '/trending':  () => import('./trending.js?v=2.8.114').then(m => m.init()),
+  '/recent':    () => import('./recent.js?v=2.8.114').then(m => m.init()),
+  '/search':    (q) => import('./search.js?v=2.8.114').then(m => m.init(q || getParam('q'))),
+  '/watch':     (id) => import('./player.js?v=2.8.114').then(m => m.init(id || window.missavJGetCurrentWatchId())),
+  '/category':  () => import('./feed.js?v=2.8.114').then(m => m.init({ category: getParam('name') })),
+  '/actor':     () => import('./feed.js?v=2.8.114').then(m => m.init({ actor: getParam('name') })),
+  '/studio':    () => import('./feed.js?v=2.8.114').then(m => m.init({ studio: getParam('name') })),
+  '/tag':       () => import('./feed.js?v=2.8.114').then(m => m.init({ tag: getParam('name') })),
   
   // Taxonomy browsing routes for Actors, Studios & Categories
-  '/actors':          () => import('./actors.js?v=2.8.113').then(m => m.init()),
-  '/popular-actors':  () => import('./popular_actors.js?v=2.8.113').then(m => m.init()),
-  '/studios':         () => import('./studios.js?v=2.8.113').then(m => m.init()),
-  '/categories':      () => import('./categories.js?v=2.8.113').then(m => m.init()),
+  '/actors':          () => import('./actors.js?v=2.8.114').then(m => m.init()),
+  '/popular-actors':  () => import('./popular_actors.js?v=2.8.114').then(m => m.init()),
+  '/studios':         () => import('./studios.js?v=2.8.114').then(m => m.init()),
+  '/categories':      () => import('./categories.js?v=2.8.114').then(m => m.init()),
   
   // Playlists routing mapping
   '/watch-later': () => renderSavedVideosPage(i18n.t('nav_watch_later'), window.missavJState.watchLater, i18n.t('watch_later_empty_desc')),
@@ -576,7 +576,7 @@ function updateSEOTags(routePath, targetId) {
   }
 
   // 3. Update dynamic Meta Description, OG Tags, Twitter Cards, and JSON-LD
-  updateDynamicMetaTags(routePath, canonicalUrl, cleanRoutePath, isNoindex);
+  updateDynamicMetaTags(routePath, canonicalUrl, cleanRoutePath, isNoindex, targetId);
 }
 
 let INITIAL_SSR_STATE = null;
@@ -586,8 +586,10 @@ function captureInitialSsrState() {
   if (typeof document === 'undefined' || typeof window === 'undefined') return null;
   const initialFallback = document.querySelector('#app-content .seo-fallback');
   const hasRichFallback = Boolean(
-    initialFallback &&
-    initialFallback.querySelector('nav, .video-ai-enrichment, .video-release-details, .home-hub-links, .taxonomy-profile-summary, .hub-editorial-guide')
+    initialFallback && (
+      initialFallback.hasAttribute('data-ssr-route') ||
+      initialFallback.querySelector('nav, .video-ai-enrichment, .video-release-details, .home-hub-links, .taxonomy-profile-summary, .hub-editorial-guide, .legal-page-content')
+    )
   );
   const jsonLdEl = document.getElementById('json-ld-data');
   const initialJsonLdText = jsonLdEl ? (jsonLdEl.textContent || '') : '';
@@ -598,7 +600,7 @@ function captureInitialSsrState() {
       const nodes = Array.isArray(parsed?.['@graph']) ? parsed['@graph'] : [parsed];
       hasRichJsonLd = nodes.some(node => {
         if (!node || typeof node !== 'object') return false;
-        if (['VideoObject', 'FAQPage'].includes(node['@type'])) return true;
+        if (['VideoObject', 'FAQPage', 'AboutPage'].includes(node['@type'])) return true;
         if (node['@type'] === 'ItemList' && (node.numberOfItems > 0 || (Array.isArray(node.itemListElement) && node.itemListElement.length > 0))) return true;
         if (node['@type'] === 'ProfilePage' && node.mainEntity?.alternateName) return true;
         return false;
@@ -643,13 +645,58 @@ function setMetaContent(id, content) {
 }
 
 /**
+ * Derives a unique watch title and ~150-char meta description from the URL slug
+ * when /watch renders before /api/posts/:id completes (or on API timeout),
+ * preventing index.html's homepage meta description from leaking onto watch URLs.
+ */
+function buildWatchFallbackMetaFromSlug(pathname, targetId = '') {
+  const watchMatch = String(pathname || '').match(/\/watch\/([^/?#]+)/i);
+  const rawSlug = watchMatch ? safeDecodeURIComponent(watchMatch[1]) : '';
+  const withoutId = rawSlug.replace(/-\d+$/, '').trim();
+  const idLabel = String(targetId || (rawSlug.match(/-(\d+)$/) || [])[1] || '').trim();
+
+  let label = '';
+  if (withoutId && withoutId !== 'video') {
+    const tokens = withoutId.split('-').filter(Boolean);
+    if (tokens.length >= 2 && /^[a-z]{2,6}$/i.test(tokens[0]) && /^\d{2,6}$/.test(tokens[1])) {
+      const code = `${tokens[0].toUpperCase()}-${tokens[1]}`;
+      const rest = tokens.slice(2).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+      label = rest ? `${code} ${rest}` : code;
+    } else if (tokens.length >= 3 && tokens[0].toLowerCase() === 'fc2' && tokens[1].toLowerCase() === 'ppv' && /^\d{4,8}$/.test(tokens[2])) {
+      const code = `FC2-PPV-${tokens[2]}`;
+      const rest = tokens.slice(3).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+      label = rest ? `${code} ${rest}` : code;
+    } else {
+      label = tokens.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    }
+  }
+  if (!label) {
+    label = idLabel ? `HD JAV Release #${idLabel}` : 'HD JAV Video Release';
+  }
+  const conciseLabel = label.length > 68 ? `${label.slice(0, 67).trimEnd()}…` : label;
+  const descSubject = label.length > 64 ? `${label.slice(0, 63).trimEnd()}…` : label;
+  const rawDesc = `Watch ${descSubject} free in HD on MISSAV-J — instant HTML5 streaming, verified release metadata, full cast credits, and daily HD JAV updates.`;
+  const desc = rawDesc.length > 160 ? `${rawDesc.slice(0, 159).trimEnd()}…` : rawDesc;
+  return {
+    title: `${conciseLabel} — MISSAV-J`,
+    description: desc
+  };
+}
+
+/**
  * Dynamically updates Meta Description, Open Graph, Twitter Card, and JSON-LD
  * based on the currently active route and video data.
  */
-function updateDynamicMetaTags(routePath, canonicalUrl, cleanRoutePath, isNoindex = false) {
+function updateDynamicMetaTags(routePath, canonicalUrl, cleanRoutePath, isNoindex = false, targetId = '') {
   const baseDomain = window.location.origin;
   const currentLang = i18n.getLang();
-  const isWatchPage = routePath === '/watch' && window.missavJState.activeVideo && !window.missavJState.activeVideo._isSeoFallback;
+  const activeVideo = window.missavJState.activeVideo;
+  const isMatchingActiveVideo = Boolean(
+    activeVideo &&
+    !activeVideo._isSeoFallback &&
+    (!targetId || String(activeVideo.id) === String(targetId))
+  );
+  const isWatchPage = routePath === '/watch' && isMatchingActiveVideo;
   const preserveSsr = shouldPreserveInitialSsr();
   
   // Map locale codes to OG locale format
@@ -868,37 +915,38 @@ function updateDynamicMetaTags(routePath, canonicalUrl, cleanRoutePath, isNoinde
     };
 
     const pageDescriptions = {
-      '/':               i18n.t('meta_home_desc') || 'Watch the best premium JAV streaming. Explore the latest releases, trending videos, and top actresses.',
-      '/trending':       i18n.t('meta_trending_desc') || 'Browse the most popular and trending videos right now.',
-      '/recent':         i18n.t('meta_recent_desc') || 'Watch the latest and most recently uploaded videos.',
-      '/actors':         i18n.t('meta_actors_desc') || 'Browse all actors and actresses.',
-      '/popular-actors': 'Discover the most popular and top-ranked Japanese AV actresses on MISSAV-J with curated HD filmographies.',
-      '/categories':     i18n.t('meta_categories_desc') || 'Explore video categories and genres.',
-      '/studios':        i18n.t('meta_studios_desc') || 'Discover popular production studios.',
-      '/search':         searchQuery ? `Search results for "${searchQuery.slice(0, 64)}" on MISSAV-J — free HD JAV catalog.` : (i18n.t('meta_search_desc') || 'Search for videos, actors, studios, and more.'),
-      '/actor':          taxName ? (i18n.t('meta_actor_detail_desc', { name: taxName }) || `Watch ${taxName} full-length HD JAV videos, latest releases, and filmography on MISSAV-J.`) : (i18n.t('meta_actors_desc') || 'Browse all actors and actresses.'),
-      '/category':       taxName ? (i18n.t('meta_category_detail_desc', { name: taxName }) || `Watch ${taxName} full-length HD JAV videos and curated category releases on MISSAV-J.`) : (i18n.t('meta_categories_desc') || 'Explore video categories and genres.'),
-      '/tag':            taxName ? (i18n.t('meta_tag_detail_desc', { name: taxName }) || `Browse videos tagged "${taxName}" in HD on MISSAV-J.`) : 'Explore curated JAV video tags on MISSAV-J.',
-      '/studio':         taxName ? (i18n.t('meta_studio_detail_desc', { name: taxName }) || `Stream ${taxName} studio JAV releases and official HD productions on MISSAV-J.`) : (i18n.t('meta_studios_desc') || 'Discover popular production studios.'),
-      '/dmca':           `MISSAV-J DMCA copyright infringement notification and takedown policy.${legalLocaleSuffix}`,
-      '/2257':           `18 U.S.C. § 2257 record-keeping compliance statement and notices.${legalLocaleSuffix}`,
-      '/privacy-policy': `MISSAV-J Privacy Policy regarding log files, cookies, and user preferences.${legalLocaleSuffix}`,
-      '/terms':          `MISSAV-J Terms of Service, age requirement agreements, and acceptable use.${legalLocaleSuffix}`,
-      '/contact':        `Contact MISSAV-J for advertising inquiries, partnerships, and support.${legalLocaleSuffix}`,
+      '/':               i18n.t('meta_home_desc') || 'Stream 120,000+ HD JAV videos free on MISSAV-J with daily updates, English subtitles, Uncensored Leak releases, top actresses, and studio catalogs.',
+      '/trending':       i18n.t('meta_trending_desc') || 'Watch the most popular and most viewed HD JAV videos trending today on MISSAV-J, ranked by real viewer interest with English subtitles and daily updates.',
+      '/recent':         i18n.t('meta_recent_desc') || 'Watch today\'s newest JAV release codes added daily on MISSAV-J with instant HD streaming, English subtitles, Uncensored Leak editions, and full cast info.',
+      '/actors':         i18n.t('meta_actors_desc') || 'Browse 2,400+ JAV actresses alphabetically on MISSAV-J with verified filmography links, Japanese names, studio credits, and free HD streaming catalogs.',
+      '/popular-actors': i18n.t('meta_popular_actors_desc') || 'Discover the most popular and top-ranked Japanese AV actresses on MISSAV-J featuring curated HD filmographies, studio hits, and trending daily releases.',
+      '/categories':     i18n.t('meta_categories_desc') || 'Explore 390+ curated JAV genres and categories on MISSAV-J including Uncensored Leak, English Subtitles, 4K HD, Cosplay, Mature, and studio collections.',
+      '/studios':        i18n.t('meta_studios_desc') || 'Browse official JAV studios and labels on MISSAV-J including S1, Madonna, Moody\'s, SOD, IdeaPocket, Attackers, PRESTIGE, and FALENO with daily HD updates.',
+      '/search':         searchQuery ? `Search results for "${searchQuery.slice(0, 64)}" on MISSAV-J — explore free HD JAV videos by release code, actress, genre, and studio catalog.` : (i18n.t('meta_search_desc') || 'Search 120,000+ free HD JAV videos on MISSAV-J by release code, actress name, genre, or official studio label with instant catalog filtering and results.'),
+      '/actor':          taxName ? (i18n.t('meta_actor_detail_desc', { name: taxName }) || `Watch HD JAV videos starring ${taxName} free online on MISSAV-J. Browse verified release codes, full filmography, studios, and daily HD updates.`) : (i18n.t('meta_actors_desc') || 'Browse 2,400+ JAV actresses alphabetically on MISSAV-J with verified filmography links, Japanese names, studio credits, and free HD streaming catalogs.'),
+      '/category':       taxName ? (i18n.t('meta_category_detail_desc', { name: taxName }) || `Stream the latest ${taxName} JAV videos in HD online free on MISSAV-J. Explore curated release codes, top actresses, English subtitles, and daily updates.`) : (i18n.t('meta_categories_desc') || 'Explore 390+ curated JAV genres and categories on MISSAV-J including Uncensored Leak, English Subtitles, 4K HD, Cosplay, Mature, and studio collections.'),
+      '/tag':            taxName ? (i18n.t('meta_tag_detail_desc', { name: taxName }) || `Browse HD JAV videos tagged "${taxName}" on MISSAV-J with verified release codes, cast credits, studio listings, and fast free daily catalog updates.`) : 'Explore curated JAV video tags on MISSAV-J with verified release codes, cast credits, official studios, and fast free daily HD catalog updates.',
+      '/studio':         taxName ? (i18n.t('meta_studio_detail_desc', { name: taxName }) || `Explore official ${taxName} studio JAV releases on MISSAV-J. Stream verified ${taxName} codes free in HD with actress credits and daily catalog updates.`) : (i18n.t('meta_studios_desc') || 'Browse official JAV studios and labels on MISSAV-J including S1, Madonna, Moody\'s, SOD, IdeaPocket, Attackers, PRESTIGE, and FALENO with daily HD updates.'),
+      '/dmca':           `Read the MISSAV-J Digital Millennium Copyright Act (DMCA) compliance policy, designated copyright contact, and notice-and-takedown submission guidelines.${legalLocaleSuffix}`,
+      '/2257':           `Read the MISSAV-J 18 U.S.C. 2257 record-keeping compliance statement confirming all performers depicted in indexed third-party content were 18 or older.${legalLocaleSuffix}`,
+      '/privacy-policy': `Read the MISSAV-J Privacy Policy explaining how we handle standard log files, browser preferences, cookies, third-party ad networks, and user privacy.${legalLocaleSuffix}`,
+      '/terms':          `Review the MISSAV-J Terms of Service including our 18+ age requirement, third-party indexing disclaimers, acceptable use rules, and user obligations.${legalLocaleSuffix}`,
+      '/contact':        `Contact the MISSAV-J team for advertising inquiries, banner sponsorships, partnership proposals, content reporting, DMCA notices, and user support.${legalLocaleSuffix}`,
     };
 
     const isUnknownRoute = !Object.prototype.hasOwnProperty.call(routes, routePath);
-    const existingTitle = (document.title || '').trim();
+    const slugWatchFallback = isFallbackWatchRoute
+      ? buildWatchFallbackMetaFromSlug(window.location.pathname, targetId)
+      : null;
     let title = isUnknownRoute
       ? '404 - Page Not Found | MISSAV-J'
-      : (isFallbackWatchRoute && existingTitle && existingTitle !== 'MISSAV-J — Premium Video Streaming Feed'
-        ? existingTitle
+      : (isFallbackWatchRoute
+        ? slugWatchFallback.title
         : (pageTitles[routePath] || localizedHomeTitle));
-    const existingMetaDesc = document.getElementById('meta-description')?.getAttribute('content') || '';
     let computedDesc = isUnknownRoute
-      ? 'The page you are looking for could not be found.'
-      : (isFallbackWatchRoute && existingMetaDesc
-        ? existingMetaDesc
+      ? 'The page you are looking for could not be found on MISSAV-J. Browse our latest HD JAV releases, actresses, genres, and studio directories.'
+      : (isFallbackWatchRoute
+        ? slugWatchFallback.description
         : (pageDescriptions[routePath] || pageDescriptions['/']));
 
     if (!isUnknownRoute && !isFallbackWatchRoute && pageNum > 1) {
@@ -1170,7 +1218,7 @@ function navigate(urlPath) {
     if (relatedHeading) relatedHeading.textContent = i18n.t('related_videos');
     
     // Re-render metadata chips (actors, categories, tags) with new language
-    import('./player.js?v=2.8.113').then(m => {
+    import('./player.js?v=2.8.114').then(m => {
       if (m.renderPostMeta) m.renderPostMeta(post, targetId);
       if (m.loadRelatedVideos) m.loadRelatedVideos(post);
     }).catch(() => { /* silent — non-critical */ });
@@ -1188,7 +1236,7 @@ function navigate(urlPath) {
   // 1. LEAVE WATCH: Close/dispose the player immediately since floating/PiP mode is disabled
   if (prevPath === '/watch' && matchedRoutePath !== '/watch') {
     // Matikan observer karena kita keluar dari halaman watch
-    import('./player.js?v=2.8.113').then(m => {
+    import('./player.js?v=2.8.114').then(m => {
       if (m.disconnectPlaceholderObserver) {
         m.disconnectPlaceholderObserver();
       }
@@ -1236,6 +1284,14 @@ function navigate(urlPath) {
   let routeArg = undefined;
   if (matchedRoutePath === '/search') routeArg = getParam('q');
   if (matchedRoutePath === '/watch') routeArg = targetId;
+
+  // Immediately synchronize route-specific title/description before async API fetch
+  // so headless crawlers (Bingbot Evergreen / WRS) never capture homepage shell metadata.
+  try {
+    updateSEOTags(matchedRoutePath, targetId);
+  } catch (preSeoErr) {
+    console.warn('Pre-route SEO tags update failed (non-critical):', preSeoErr.message);
+  }
 
   // Load and execute module script
   route(routeArg).then(() => {
@@ -1288,7 +1344,7 @@ export function closeFloatingPlayer() {
   window.missavJState.isFloating = false;
 
   // Bersihkan observer dari player.js jika ada
-  import('./player.js?v=2.8.113').then(m => {
+  import('./player.js?v=2.8.114').then(m => {
     if (m.disconnectPlaceholderObserver) {
       m.disconnectPlaceholderObserver();
     }
@@ -1496,7 +1552,7 @@ function setupFloatingPlayerDOM() {
   window.addEventListener('resize', () => {
     const wrapper = document.getElementById('floating-player-wrapper');
     if (wrapper && wrapper.classList.contains('mode-theater') && !wrapper.classList.contains('hidden')) {
-      import('./player.js?v=2.8.113').then(m => {
+      import('./player.js?v=2.8.114').then(m => {
         if (m.alignGlobalPlayerWithPlaceholder) {
           m.alignGlobalPlayerWithPlaceholder();
         }

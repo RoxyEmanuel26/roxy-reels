@@ -4,7 +4,7 @@
  * Menggunakan sistem feed utama secara modular.
  */
 
-import { init as initFeed } from './feed.js?v=2.8.113';
+import { init as initFeed } from './feed.js?v=2.8.114';
 
 /**
  * Inisialisasi Halaman Trending

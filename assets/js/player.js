@@ -5,14 +5,14 @@
  * dan penyimpanan Riwayat serta Tonton Nanti in-memory.
  */
 
-import api from './api.js?v=2.8.113';
-import ui from './ui.js?v=2.8.113';
-import { renderVideoCard, getDeterministicDuration, resolveStudioAlias } from './feed.js?v=2.8.113';
-import i18n from './i18n.js?v=2.8.113';
-import ReferralSystem from './referral.js?v=2.8.113';
-import { Analytics } from './analytics.js?v=2.8.113';
-import { MIN_RELATED_RESULTS, getPrimaryRelatedQuery, getFallbackRelatedQuery } from './related-strategy.js?v=2.8.113';
-import { loadIndexableTaxonomies, renderTaxonomyLink } from './taxonomy-index.js?v=2.8.113';
+import api from './api.js?v=2.8.114';
+import ui from './ui.js?v=2.8.114';
+import { renderVideoCard, getDeterministicDuration, resolveStudioAlias } from './feed.js?v=2.8.114';
+import i18n from './i18n.js?v=2.8.114';
+import ReferralSystem from './referral.js?v=2.8.114';
+import { Analytics } from './analytics.js?v=2.8.114';
+import { MIN_RELATED_RESULTS, getPrimaryRelatedQuery, getFallbackRelatedQuery } from './related-strategy.js?v=2.8.114';
+import { loadIndexableTaxonomies, renderTaxonomyLink } from './taxonomy-index.js?v=2.8.114';
 
 let playerInstance = null;
 // State like/dislike lokal in-memory
