@@ -4,6 +4,7 @@
 # dan memblokir URL pencarian internal untuk mencegah index bloat & crawler loop.
 
 # Mesin pencari utama — akses penuh ke halaman publik, kategori, aktor, studio, dan video
+# Parameter dinamis & query pencarian internal diblokir untuk menghemat crawl budget.
 User-agent: Googlebot
 User-agent: Googlebot-Image
 User-agent: Googlebot-Video
@@ -11,15 +12,23 @@ User-agent: Bingbot
 User-agent: DuckDuckBot
 User-agent: Slurp
 User-agent: Baiduspider
-User-agent: YandexBot
 User-agent: Applebot
 Allow: /
-# Disallow parameter dinamis & query pencarian internal untuk menghemat crawl budget
 Disallow: /*?*q=
 Disallow: /*?*search=
 Disallow: /*?*filter=
 Disallow: /*?*sort=
 Disallow: /*?*session=
+
+# Yandex (mencakup YandexBot, YandexMobileBot, YandexVideo, YandexImages) + Clean-param tracking
+User-agent: Yandex
+Allow: /
+Disallow: /*?*q=
+Disallow: /*?*search=
+Disallow: /*?*filter=
+Disallow: /*?*sort=
+Disallow: /*?*session=
+Clean-param: ref&utm_source&utm_medium&utm_campaign&utm_term&utm_content&fbclid&gclid&dclid&msclkid&_ga&cb /
 
 # AI Crawlers & LLM Retrieval Agents — diizinkan mengindeks untuk Generative Search / AI Overviews
 User-agent: GPTBot
@@ -48,12 +57,11 @@ User-agent: ZoominfoBot
 User-agent: MegaIndex
 Disallow: /
 
-# Aturan default untuk semua bot lainnya
-User-agent: *
-Allow: /
-# Disallow parameter filter internal berulang yang memicu duplikasi
+# Aturan default untuk semua bot lainnya.
 # (Rute /search, /history, dan /watch-later mengirim X-Robots-Tag: noindex, nofollow di edge CDN
 # agar crawler dapat membaca sinyal noindex dan menghapusnya dari indeks tanpa "Indexed, though blocked".)
+User-agent: *
+Allow: /
 Disallow: /*?*q=
 Disallow: /*?*search=
 Disallow: /*?*sort=

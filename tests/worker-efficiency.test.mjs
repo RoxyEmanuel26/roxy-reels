@@ -4106,3 +4106,76 @@ test('v2.8.111 Cloudflare cost optimization (Level 1 + Level 2): lean Worker bun
     if (savedGlobals.navigatorDesc) Object.defineProperty(globalThis, 'navigator', savedGlobals.navigatorDesc);
   }
 });
+
+test('Yandex SEO & 404 hardening: YandexMobileBot/YandexVideo SSR, unknown .html 404, and Clean-param in robots.txt', async () => {
+  const { onRequest } = await importSource('functions/[[catchall]].js');
+  const indexHtml = await readFile(new URL('index.html', ROOT), 'utf8');
+  const robotsTxt = await readFile(new URL('robots.txt', ROOT), 'utf8');
+  globalThis.caches = { default: new MemoryCache() };
+  globalThis.fetch = async (input) => {
+    const u = String(input);
+    if (u.includes('/posts/107269')) {
+      return new Response(JSON.stringify({
+        id: 107269,
+        code: 'FNS-168',
+        title: 'FNS-168 Sample Feature',
+        slug: 'fns-168-sample-feature',
+        thumbnail: 'https://fourhoi.mrstcdn.store/fns-168/cover-n.jpg',
+        embed_url: 'https://server.apijav.com/?mvapm_embed=107269',
+        categories: ['4K']
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const env = {
+    ASSETS: {
+      fetch: async (input) => {
+        const reqPath = (input instanceof URL ? input : new URL(typeof input === 'string' ? input : input.url)).pathname;
+        if (reqPath === '/api/duplicate-video-canonicals.json' || reqPath.startsWith('/assets/seo/')) {
+          return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        // Simulate Cloudflare Pages SPA fallback returning 200 index.html for missing .html paths
+        return new Response(indexHtml, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      }
+    }
+  };
+
+  // 1. YandexMobileBot & YandexVideo receive full SEARCH-SSR with VideoObject
+  for (const ua of [
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1 (compatible; YandexMobileBot/3.0; +http://yandex.com/bots)',
+    'Mozilla/5.0 (compatible; YandexVideo/3.0; +http://yandex.com/bots)'
+  ]) {
+    globalThis.caches = { default: new MemoryCache() };
+    const res = await onRequest(makeContext({
+      request: new Request('https://www.missav-j.com/en/watch/fns-168-sample-feature-107269', { headers: { 'User-Agent': ua } }),
+      env
+    }));
+    const html = await res.text();
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('X-Edge-Mode'), 'SEARCH-SSR');
+    assert.match(html, /"@type":\s*"VideoObject"/);
+  }
+
+  // 2. Non-existent .html / .htm paths return genuine HTTP 404 (not 200 SPA fallback), while /index.html stays 200
+  for (const missingPath of ['/non-existent-yandex-check.html', '/en/non-existent-404.html', '/missing-file.htm']) {
+    const r404 = await onRequest(makeContext({
+      request: new Request(`https://www.missav-j.com${missingPath}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; YandexBot/3.0; +http://yandex.com/bots)' }
+      }),
+      env
+    }));
+    assert.equal(r404.status, 404, `Expected 404 for ${missingPath}`);
+    assert.equal(r404.headers.get('X-Edge-Mode'), 'NOT-FOUND-404');
+    assert.equal(r404.headers.get('X-Robots-Tag'), 'noindex, follow');
+  }
+  const indexRes = await onRequest(makeContext({
+    request: new Request('https://www.missav-j.com/index.html'),
+    env
+  }));
+  assert.equal(indexRes.status, 200);
+
+  // 3. robots.txt has dedicated User-agent: Yandex block with Clean-param and single canonical Sitemap
+  assert.match(robotsTxt, /^User-agent:\s*Yandex$/m);
+  assert.match(robotsTxt, /^Clean-param:\s*ref&utm_source&utm_medium&utm_campaign/m);
+  assert.equal((robotsTxt.match(/^Sitemap:/gm) || []).length, 1);
+});

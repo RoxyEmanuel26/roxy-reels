@@ -12,7 +12,7 @@ const VALID_LANGS = ['zh-TW', 'zh-CN', 'en', 'ja', 'ko', 'ms', 'th', 'de', 'fr',
 // Social preview crawlers do not execute the client-side metadata updater. They
 // must receive complete, stable metadata in the first HTML response.
 const SOCIAL_CRAWLER_REGEX = /Twitterbot|facebookexternalhit|Facebot|LinkedInBot|TelegramBot|Discordbot|Slackbot|WhatsApp/i;
-const SEARCH_CRAWLER_REGEX = /Googlebot|Google-InspectionTool|GoogleOther|AdsBot-Google|Mediapartners-Google|Storebot-Google|Google-Read-Aloud|APIs-Google|bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|Sogou|Exabot|ia_archiver|Applebot|GPTBot|ChatGPT-User|PerplexityBot|ClaudeBot|anthropic-ai|cohere-ai/i;
+const SEARCH_CRAWLER_REGEX = /Googlebot|Google-InspectionTool|GoogleOther|AdsBot-Google|Mediapartners-Google|Storebot-Google|Google-Read-Aloud|APIs-Google|bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|YandexMobileBot|YandexVideo|YandexImages|YandexAccessibilityBot|YandexRenderResourcesBot|YandexWebmaster|Sogou|Exabot|ia_archiver|Applebot|GPTBot|ChatGPT-User|PerplexityBot|ClaudeBot|anthropic-ai|cohere-ai/i;
 const COMMERCIAL_CRAWLER_REGEX = /AhrefsBot|SemrushBot|MJ12bot|DotBot|DataForSeoBot|PetalBot|BLEXBot|ZoominfoBot|MegaIndex|Bytespider|Amazonbot|Barkrowler|MauiBot|SeznamBot|CriteoBot/i;
 const TRACKING_PARAM_REGEX = /^(?:ref|utm_[a-z0-9_]+|fbclid|gclid|dclid|msclkid|_ga|cb)$/i;
 const SSR_CACHE_VERSION = 'v2.8.112';
@@ -4341,8 +4341,8 @@ async function handleRequest(context) {
     return generate503Response(url.origin, errLang, 'ASSET-503');
   }
   const contentType = (res.headers.get('Content-Type') || '').toLowerCase();
-  const isHtmlExt = ext === 'html' || ext === 'htm';
-  if (!pathname.startsWith('/api') && (res.status === 404 || (!isHtmlExt && contentType.includes('text/html')))) {
+  const isKnownStaticHtml = pathname === '/index.html';
+  if (!pathname.startsWith('/api') && (res.status === 404 || (!isKnownStaticHtml && contentType.includes('text/html')))) {
     return build404Response(url.origin, errLang, 'NOT-FOUND-404', 'public, max-age=3600');
   }
 
