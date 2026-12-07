@@ -4,13 +4,13 @@
  * desktop global hotkeys, and playlist in-memory states (Watch Later & Session History).
  */
 
-import ui from './ui.js?v=2.8.114';
-import { renderVideoCard, bindHoverPreviews } from './feed.js?v=2.8.114';
-import i18n from './i18n.js?v=2.8.114';
-import { Analytics } from './analytics.js?v=2.8.114';
-import ReferralSystem from './referral.js?v=2.8.114';
-import { loadIndexableTaxonomies } from './taxonomy-index.js?v=2.8.114';
-import './ads.js?v=2.8.114';
+import ui from './ui.js?v=2.8.115';
+import { renderVideoCard, bindHoverPreviews } from './feed.js?v=2.8.115';
+import i18n from './i18n.js?v=2.8.115';
+import { Analytics } from './analytics.js?v=2.8.115';
+import ReferralSystem from './referral.js?v=2.8.115';
+import { loadIndexableTaxonomies } from './taxonomy-index.js?v=2.8.115';
+import './ads.js?v=2.8.115';
 
 // Initialize Global In-Memory SPA States
 // FIX: Validate Array type — JSON.parse() doesn't throw on non-array values (e.g. string/number),
@@ -215,12 +215,17 @@ window.missavJNavigate = function(routePath) {
   // Safely split pathnames and search query segments
   const [pathPart, queryPart] = cleanPath.split('?');
   
-  // FIX: Strip existing lang prefix from pathPart before prepending currentLang.
-  // Without this, navigate('/en/trending') → fullPath = '/en/en/trending' (double prefix bug).
+  // FIX: Strip all repeated leading lang prefixes before prepending currentLang so
+  // double-prefix URLs like /id/en/ or /en/en/trending can never be generated, and
+  // preserve trailing slash on root language paths (e.g. /en/ or /id/, never /id).
   const langPattern = new RegExp(`^\/(${i18n.LANGS.map(l => l.code.replace('-', '\\-')).join('|')})(?=\/|$)`, 'i');
-  const cleanPathPart = pathPart.replace(langPattern, '') || '/';
-  
-  const fullPath = `/${currentLang}${cleanPathPart === '/' ? '' : cleanPathPart}` + (queryPart ? `?${queryPart}` : '');
+  let cleanPathPart = pathPart;
+  while (langPattern.test(cleanPathPart)) {
+    cleanPathPart = cleanPathPart.replace(langPattern, '') || '/';
+  }
+  if (!cleanPathPart.startsWith('/')) cleanPathPart = '/' + cleanPathPart;
+
+  const fullPath = `/${currentLang}${cleanPathPart === '/' ? '/' : cleanPathPart}` + (queryPart ? `?${queryPart}` : '');
   
   history.pushState(null, '', fullPath);
   navigate(fullPath);
@@ -445,21 +450,21 @@ function renderStaticLegal(key) {
 
 // In-Memory routing map for SPA page handlers
 const routes = {
-  '/':          () => import('./feed.js?v=2.8.114').then(m => m.init()),
-  '/trending':  () => import('./trending.js?v=2.8.114').then(m => m.init()),
-  '/recent':    () => import('./recent.js?v=2.8.114').then(m => m.init()),
-  '/search':    (q) => import('./search.js?v=2.8.114').then(m => m.init(q || getParam('q'))),
-  '/watch':     (id) => import('./player.js?v=2.8.114').then(m => m.init(id || window.missavJGetCurrentWatchId())),
-  '/category':  () => import('./feed.js?v=2.8.114').then(m => m.init({ category: getParam('name') })),
-  '/actor':     () => import('./feed.js?v=2.8.114').then(m => m.init({ actor: getParam('name') })),
-  '/studio':    () => import('./feed.js?v=2.8.114').then(m => m.init({ studio: getParam('name') })),
-  '/tag':       () => import('./feed.js?v=2.8.114').then(m => m.init({ tag: getParam('name') })),
+  '/':          () => import('./feed.js?v=2.8.115').then(m => m.init()),
+  '/trending':  () => import('./trending.js?v=2.8.115').then(m => m.init()),
+  '/recent':    () => import('./recent.js?v=2.8.115').then(m => m.init()),
+  '/search':    (q) => import('./search.js?v=2.8.115').then(m => m.init(q || getParam('q'))),
+  '/watch':     (id) => import('./player.js?v=2.8.115').then(m => m.init(id || window.missavJGetCurrentWatchId())),
+  '/category':  () => import('./feed.js?v=2.8.115').then(m => m.init({ category: getParam('name') })),
+  '/actor':     () => import('./feed.js?v=2.8.115').then(m => m.init({ actor: getParam('name') })),
+  '/studio':    () => import('./feed.js?v=2.8.115').then(m => m.init({ studio: getParam('name') })),
+  '/tag':       () => import('./feed.js?v=2.8.115').then(m => m.init({ tag: getParam('name') })),
   
   // Taxonomy browsing routes for Actors, Studios & Categories
-  '/actors':          () => import('./actors.js?v=2.8.114').then(m => m.init()),
-  '/popular-actors':  () => import('./popular_actors.js?v=2.8.114').then(m => m.init()),
-  '/studios':         () => import('./studios.js?v=2.8.114').then(m => m.init()),
-  '/categories':      () => import('./categories.js?v=2.8.114').then(m => m.init()),
+  '/actors':          () => import('./actors.js?v=2.8.115').then(m => m.init()),
+  '/popular-actors':  () => import('./popular_actors.js?v=2.8.115').then(m => m.init()),
+  '/studios':         () => import('./studios.js?v=2.8.115').then(m => m.init()),
+  '/categories':      () => import('./categories.js?v=2.8.115').then(m => m.init()),
   
   // Playlists routing mapping
   '/watch-later': () => renderSavedVideosPage(i18n.t('nav_watch_later'), window.missavJState.watchLater, i18n.t('watch_later_empty_desc')),
@@ -634,6 +639,17 @@ function shouldPreserveInitialSsr() {
 
 if (typeof window !== 'undefined') {
   window.__missavJShouldPreserveInitialSsrTitle = () => shouldPreserveInitialSsr();
+  window.missavJFormatWatchDocTitle = (post, langOverride) => {
+    const activeLang = langOverride || i18n.getLang() || 'en';
+    const translatedTitle = i18n.translateVideoTitle(post?.title || '');
+    const { baseCode, editionKey } = extractCodeAndEdition(post?.code);
+    const formattedTitle = formatWatchEditionTitle(translatedTitle, editionKey, activeLang);
+    const normalizedCode = slugify(baseCode || '');
+    const normalizedTitle = slugify(formattedTitle);
+    const displayCode = normalizedCode && (normalizedTitle === normalizedCode || normalizedTitle.startsWith(`${normalizedCode}-`)) ? '' : (baseCode || '');
+    const core = displayCode ? `[${displayCode}] ${formattedTitle}` : formattedTitle;
+    return `${core || 'MISSAV-J Video'} — MISSAV-J`;
+  };
 }
 
 /**
@@ -711,15 +727,14 @@ function updateDynamicMetaTags(routePath, canonicalUrl, cleanRoutePath, isNoinde
     const translatedTitle = i18n.translateVideoTitle(post.title);
     const { baseCode, editionKey } = extractCodeAndEdition(post.code);
     const formattedTitle = formatWatchEditionTitle(translatedTitle, editionKey, currentLang);
-    const pageTitle = preserveSsr && INITIAL_SSR_STATE?.title ? INITIAL_SSR_STATE.title : `${formattedTitle} — MISSAV-J`;
     const normalizedCode = slugify(baseCode || '');
     const normalizedTitle = slugify(formattedTitle);
     const displayCode = normalizedCode && (normalizedTitle === normalizedCode || normalizedTitle.startsWith(`${normalizedCode}-`)) ? '' : (baseCode || '');
+    const computedWatchTitle = displayCode ? `[${displayCode}] ${formattedTitle} — MISSAV-J` : `${formattedTitle} — MISSAV-J`;
+    const pageTitle = preserveSsr && INITIAL_SSR_STATE?.title ? INITIAL_SSR_STATE.title : computedWatchTitle;
     const fallbackWatchDesc = `${i18n.t('meta_watch_prefix') || 'Watch'} ${displayCode} ${formattedTitle}`.replace(/\s+/g, ' ').trim();
     const description = preserveSsr && INITIAL_SSR_STATE?.description ? INITIAL_SSR_STATE.description : fallbackWatchDesc;
-    if (preserveSsr && INITIAL_SSR_STATE?.title) {
-      document.title = INITIAL_SSR_STATE.title;
-    }
+    document.title = pageTitle;
     // Gunakan image proxy internal untuk konsistensi dengan [[catchall]].js agar terhindar dari hotlink protection CDN
     const hasValidThumbnail = Boolean(post.thumbnail && String(post.thumbnail).trim());
     const proxiedThumb = hasValidThumbnail ? ui.getProxiedThumbnail(post.thumbnail) : '';
@@ -892,7 +907,7 @@ function updateDynamicMetaTags(routePath, canonicalUrl, cleanRoutePath, isNoinde
     const taxName = (getParam('name') || '').trim();
     const searchQuery = (routePath === '/search') ? (getParam('q') || '').trim() : '';
     const pageNum = Math.max(1, parseInt(getParam('page') || '1', 10) || 1);
-    const localizedHomeTitle = i18n.t('meta_home_title') || 'MISSAV-J | Premium JAV Streaming';
+    const localizedHomeTitle = i18n.t('meta_home_title') || 'MISSAV-J | Watch Free HD JAV Online — 120,000+ Videos Daily';
     const legalLocaleSuffix = currentLang !== 'en' ? ` (${currentLang.toUpperCase()})` : '';
     const pageTitles = {
       '/':               localizedHomeTitle,
@@ -902,6 +917,8 @@ function updateDynamicMetaTags(routePath, canonicalUrl, cleanRoutePath, isNoinde
       '/popular-actors': `${i18n.t('nav_actors') || 'Popular Actors'} — MISSAV-J`,
       '/categories':     `${i18n.t('nav_all_categories') || 'All Categories'} — MISSAV-J`,
       '/studios':        `${i18n.t('nav_studios') || 'Studios'} — MISSAV-J`,
+      '/history':        `${i18n.t('nav_history') || 'Session History'}${legalLocaleSuffix} — MISSAV-J`,
+      '/watch-later':    `${i18n.t('nav_watch_later') || 'Watch Later'}${legalLocaleSuffix} — MISSAV-J`,
       '/search':         searchQuery ? `Search "${searchQuery.slice(0, 48)}" — ${i18n.t('nav_search') || 'Search'} — MISSAV-J` : `${i18n.t('nav_search') || 'Search'} — MISSAV-J`,
       '/actor':          taxName ? `${taxName} — ${i18n.t('nav_all_actors') || 'Actress'} — MISSAV-J` : `${i18n.t('nav_all_actors') || 'Actors'} — MISSAV-J`,
       '/category':       taxName ? `${taxName} — ${i18n.t('nav_all_categories') || 'Category'} — MISSAV-J` : `${i18n.t('nav_all_categories') || 'Categories'} — MISSAV-J`,
@@ -922,6 +939,8 @@ function updateDynamicMetaTags(routePath, canonicalUrl, cleanRoutePath, isNoinde
       '/popular-actors': i18n.t('meta_popular_actors_desc') || 'Discover the most popular and top-ranked Japanese AV actresses on MISSAV-J featuring curated HD filmographies, studio hits, and trending daily releases.',
       '/categories':     i18n.t('meta_categories_desc') || 'Explore 390+ curated JAV genres and categories on MISSAV-J including Uncensored Leak, English Subtitles, 4K HD, Cosplay, Mature, and studio collections.',
       '/studios':        i18n.t('meta_studios_desc') || 'Browse official JAV studios and labels on MISSAV-J including S1, Madonna, Moody\'s, SOD, IdeaPocket, Attackers, PRESTIGE, and FALENO with daily HD updates.',
+      '/history':        i18n.t('meta_history_desc') || `Review your recently watched JAV videos and local session history on MISSAV-J to quickly resume playback across your favorite HD releases anytime.${legalLocaleSuffix}`,
+      '/watch-later':    i18n.t('meta_watch_later_desc') || `Access your personal Watch Later playlist of saved HD JAV videos on MISSAV-J, stored privately in your browser for quick one-click replay anytime.${legalLocaleSuffix}`,
       '/search':         searchQuery ? `Search results for "${searchQuery.slice(0, 64)}" on MISSAV-J — explore free HD JAV videos by release code, actress, genre, and studio catalog.` : (i18n.t('meta_search_desc') || 'Search 120,000+ free HD JAV videos on MISSAV-J by release code, actress name, genre, or official studio label with instant catalog filtering and results.'),
       '/actor':          taxName ? (i18n.t('meta_actor_detail_desc', { name: taxName }) || `Watch HD JAV videos starring ${taxName} free online on MISSAV-J. Browse verified release codes, full filmography, studios, and daily HD updates.`) : (i18n.t('meta_actors_desc') || 'Browse 2,400+ JAV actresses alphabetically on MISSAV-J with verified filmography links, Japanese names, studio credits, and free HD streaming catalogs.'),
       '/category':       taxName ? (i18n.t('meta_category_detail_desc', { name: taxName }) || `Stream the latest ${taxName} JAV videos in HD online free on MISSAV-J. Explore curated release codes, top actresses, English subtitles, and daily updates.`) : (i18n.t('meta_categories_desc') || 'Explore 390+ curated JAV genres and categories on MISSAV-J including Uncensored Leak, English Subtitles, 4K HD, Cosplay, Mature, and studio collections.'),
@@ -1201,7 +1220,9 @@ function navigate(urlPath) {
       titleEl.textContent = i18n.translateVideoTitle(post.title);
       titleEl.setAttribute('data-original-title', post.title || '');
     }
-    document.title = `${i18n.translateVideoTitle(post.title)} — MISSAV-J`;
+    document.title = typeof window.missavJFormatWatchDocTitle === 'function'
+      ? window.missavJFormatWatchDocTitle(post, lang)
+      : `${i18n.translateVideoTitle(post.title)} — MISSAV-J`;
     
     // Re-translate player button labels
     const watchLaterLabel = document.getElementById('watch-later-label');
@@ -1218,7 +1239,7 @@ function navigate(urlPath) {
     if (relatedHeading) relatedHeading.textContent = i18n.t('related_videos');
     
     // Re-render metadata chips (actors, categories, tags) with new language
-    import('./player.js?v=2.8.114').then(m => {
+    import('./player.js?v=2.8.115').then(m => {
       if (m.renderPostMeta) m.renderPostMeta(post, targetId);
       if (m.loadRelatedVideos) m.loadRelatedVideos(post);
     }).catch(() => { /* silent — non-critical */ });
@@ -1236,7 +1257,7 @@ function navigate(urlPath) {
   // 1. LEAVE WATCH: Close/dispose the player immediately since floating/PiP mode is disabled
   if (prevPath === '/watch' && matchedRoutePath !== '/watch') {
     // Matikan observer karena kita keluar dari halaman watch
-    import('./player.js?v=2.8.114').then(m => {
+    import('./player.js?v=2.8.115').then(m => {
       if (m.disconnectPlaceholderObserver) {
         m.disconnectPlaceholderObserver();
       }
@@ -1344,7 +1365,7 @@ export function closeFloatingPlayer() {
   window.missavJState.isFloating = false;
 
   // Bersihkan observer dari player.js jika ada
-  import('./player.js?v=2.8.114').then(m => {
+  import('./player.js?v=2.8.115').then(m => {
     if (m.disconnectPlaceholderObserver) {
       m.disconnectPlaceholderObserver();
     }
@@ -1365,7 +1386,7 @@ function highlightActiveSidebarItem(activePath, activeSearch = '') {
   }
 
   sidebarLinks.forEach(link => {
-    const href = link.getAttribute('href') || '';
+    const href = link.getAttribute('href') || link.getAttribute('data-nav-href') || '';
     const cleanHref = href.replace('#', ''); // Remove hash prefix → "/en/category?name=Uncensored"
     const [hrefPathOnly, hrefQuery = ''] = cleanHref.split('?');
     const normalizedRoutePath = hrefPathOnly.startsWith('/') ? parseUrl(hrefPathOnly).routePath : hrefPathOnly;
@@ -1552,7 +1573,7 @@ function setupFloatingPlayerDOM() {
   window.addEventListener('resize', () => {
     const wrapper = document.getElementById('floating-player-wrapper');
     if (wrapper && wrapper.classList.contains('mode-theater') && !wrapper.classList.contains('hidden')) {
-      import('./player.js?v=2.8.114').then(m => {
+      import('./player.js?v=2.8.115').then(m => {
         if (m.alignGlobalPlayerWithPlaceholder) {
           m.alignGlobalPlayerWithPlaceholder();
         }
@@ -2416,10 +2437,19 @@ document.addEventListener('DOMContentLoaded', () => {
     return;
   }
 
-  // 2. Global SPA Anchor click interception bounds
+  // 2. Global SPA Anchor & Sidebar Button click interception bounds
   document.addEventListener('click', (e) => {
     if (e.defaultPrevented) return;
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    const navBtn = e.target.closest('.sidebar-nav button[data-nav-href]');
+    if (navBtn) {
+      const targetHref = navBtn.getAttribute('data-nav-href');
+      if (targetHref && targetHref.startsWith('/')) {
+        e.preventDefault();
+        window.missavJNavigate(targetHref);
+      }
+      return;
+    }
     const link = e.target.closest('a');
     if (link && (!link.target || link.target === '_self')) {
       const href = link.getAttribute('href');

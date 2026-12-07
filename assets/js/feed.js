@@ -5,11 +5,11 @@
  * featuring complete XSS sanitization, premium inline SVG thumbnail fallbacks, and staggered delays.
  */
 
-import api from './api.js?v=2.8.114';
-import ui from './ui.js?v=2.8.114';
-import filter from './filter.js?v=2.8.114';
-import i18n from './i18n.js?v=2.8.114';
-import { getHubContent } from './hub-content.js?v=2.8.114';
+import api from './api.js?v=2.8.115';
+import ui from './ui.js?v=2.8.115';
+import filter from './filter.js?v=2.8.115';
+import i18n from './i18n.js?v=2.8.115';
+import { getHubContent } from './hub-content.js?v=2.8.115';
 import {
   loadIndexableTaxonomies,
   renderTaxonomyLink,
@@ -17,7 +17,7 @@ import {
   resolveCategoryAlias,
   hasLoadedTaxonomySet,
   isEnglishSpecificCategory
-} from './taxonomy-index.js?v=2.8.114';
+} from './taxonomy-index.js?v=2.8.115';
 
 // Feed State (In-memory, isolated per lifecycle page reload)
 const TAXONOMY_MIN_INDEXABLE_VIDEOS = 5;

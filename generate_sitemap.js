@@ -429,7 +429,7 @@ function deduplicateExactVideoClones(posts, options = {}) {
     const slugBodyNoDup = slugify(post.slug || post.title || '').replace(/-\d+$/, '');
     let key = null;
     if (normalizedBase && normalizedTitle) {
-      key = `code||${normalizedBase}||${editionKey}||${normalizedTitle}`;
+      key = `code||${normalizedBase}||${editionKey}||${normalizedTitle.slice(0, 64)}`;
     } else if (slugBodyNoDup.length >= 20 && normalizedTitle.length >= 20) {
       key = `nocode||${editionKey}||${normalizedTitle}||${slugBodyNoDup}`;
     }

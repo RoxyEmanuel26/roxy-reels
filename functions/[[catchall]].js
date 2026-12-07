@@ -15,7 +15,7 @@ const SOCIAL_CRAWLER_REGEX = /Twitterbot|facebookexternalhit|Facebot|LinkedInBot
 const SEARCH_CRAWLER_REGEX = /Googlebot|Google-InspectionTool|GoogleOther|AdsBot-Google|Mediapartners-Google|Storebot-Google|Google-Read-Aloud|APIs-Google|bingbot|BingPreview|adidxbot|MicrosoftPreview|msnbot|msnbot-media|BingLocalSearch|Slurp|DuckDuckBot|Baiduspider|YandexBot|YandexMobileBot|YandexVideo|YandexImages|YandexAccessibilityBot|YandexRenderResourcesBot|YandexWebmaster|Sogou|Exabot|ia_archiver|Applebot|GPTBot|ChatGPT-User|PerplexityBot|ClaudeBot|anthropic-ai|cohere-ai/i;
 const COMMERCIAL_CRAWLER_REGEX = /AhrefsBot|SemrushBot|MJ12bot|DotBot|DataForSeoBot|PetalBot|BLEXBot|ZoominfoBot|MegaIndex|Bytespider|Amazonbot|Barkrowler|MauiBot|SeznamBot|CriteoBot/i;
 const TRACKING_PARAM_REGEX = /^(?:ref|utm_[a-z0-9_]+|fbclid|gclid|dclid|msclkid|_ga|cb)$/i;
-const SSR_CACHE_VERSION = 'v2.8.114';
+const SSR_CACHE_VERSION = 'v2.8.115';
 const ENRICHED_SHARD_SIZE = 10000;
 const ENRICHED_BUCKET_CACHE = new Map();
 let CACHED_DUPLICATE_CANONICAL_MAP = null;
@@ -101,6 +101,13 @@ function formatConciseWatchSeoTitle(fullTitle, { editionLabel = '', maxLength = 
     if (editionRegex.test(core)) {
       core = core.replace(editionRegex, '').trim();
       reservedEdition = ` (${editionLabel})`;
+    }
+  } else {
+    // Auto-preserve trailing edition suffixes even when post.code was empty
+    const autoEdMatch = core.match(/\s*\((Uncensored Leak|English Subtitle|Chinese Subtitle|Uncensored|Bocoran Tanpa Sensor|Subtitle Inggris|Subtitle Mandarin|Tanpa Sensor|無修正リーク|英語字幕|中国語字幕|無修正|無碼流出|英文字幕|中文字幕|無碼版|无码流出|无码版|무수정 유출|영어 자막|중국어 자막|무수정)\)$/i);
+    if (autoEdMatch) {
+      core = core.slice(0, autoEdMatch.index).trim();
+      reservedEdition = ` (${autoEdMatch[1]})`;
     }
   }
 
@@ -2215,7 +2222,7 @@ const SEO_I18N = {
     home: { t: "MISSAV-J | Tonton JAV HD Percuma — 120,000+ Video Harian", d: "Strim 120,000+ video JAV HD percuma di MISSAV-J dengan kemas kini harian, edisi Uncensored Leak, pelakon popular dan katalog studio rasmi." },
     actor: { t: "Video JAV %s & Filmografi Penuh | MISSAV-J", d: "Tonton video JAV HD dibintangi %s secara percuma di MISSAV-J. Terokai kod terbitan dan profil lengkap pelakon." },
     category: { t: "Tonton Video JAV %s HD Percuma | MISSAV-J", d: "Strim koleksi video JAV %s terkini dalam HD secara percuma di MISSAV-J dengan kemas kini setiap hari." },
-    studio: { t: "Katalog Video JAV Studio %s HD | MISSAV-J", d: "Terokai koleksi rasmi terbitan studio %s di MISSAV-J dalam kualiti HD pantas tanpa pendaftaran." },
+    studio: { t: "Koleksi Rasmi Studio JAV %s HD | MISSAV-J", d: "Terokai koleksi rasmi terbitan studio %s di MISSAV-J dalam kualiti HD pantas tanpa pendaftaran." },
     trending: { t: "Video JAV Trending & Paling Popular | MISSAV-J", d: "Tonton video JAV paling popular dan paling banyak ditonton hari ini dalam HD di MISSAV-J." },
     recent: { t: "Terbitan JAV Terkini Hari Ini — Kemas Kini HD | MISSAV-J", d: "Tonton kod terbitan JAV terbaharu yang dikemas kini setiap hari dalam HD percuma di MISSAV-J." },
     actors: { t: "Direktori Pelakon JAV (2,400+ Bintang) | MISSAV-J", d: "Semak imbas 2,400+ pelakon JAV mengikut abjad di MISSAV-J berserta katalog filemografi HD." },
@@ -2223,7 +2230,7 @@ const SEO_I18N = {
     studios: { t: "Katalog Studio & Label JAV Teratas | MISSAV-J", d: "Layari studio JAV rasmi di MISSAV-J termasuk S1, Madonna, Moody's, SOD, IdeaPocket dan FALENO." },
     search: { t: "Hasil Carian | MISSAV-J", d: "Hasil carian untuk video JAV HD percuma di MISSAV-J." },
     history: { t: "Sejarah Sesi | MISSAV-J", d: "Video JAV yang anda tonton baru-baru ini di MISSAV-J." },
-    watch_later: { t: "Tonton Nanti | MISSAV-J", d: "Video JAV yang anda simpan untuk ditonton nanti di MISSAV-J." },
+    watch_later: { t: "Simpan Tonton Nanti | MISSAV-J", d: "Video JAV yang anda simpan untuk ditonton nanti di MISSAV-J." },
     default: { t: "MISSAV-J | Tonton JAV HD Percuma", d: "Strim 120,000+ video JAV HD percuma di MISSAV-J dengan kemas kini harian." }
   },
   th: {
@@ -2290,7 +2297,7 @@ const SEO_I18N = {
     home: { t: "MISSAV-J | Manood ng Libreng HD JAV Online — 120,000+ Videos Daily", d: "Mag-stream ng 120,000+ HD JAV videos nang libre sa MISSAV-J na may araw-araw na updates, Uncensored Leak editions, top actresses, at studio catalogs." },
     actor: { t: "%s JAV Videos at Kumpletong Filmography | MISSAV-J", d: "Panoorin ang HD JAV videos ni %s nang libre online sa MISSAV-J. Tuklasin ang verified release codes at mga bagong upload." },
     category: { t: "Panoorin ang %s JAV Videos Free HD | MISSAV-J", d: "Mag-stream ng pinakabagong %s JAV videos sa HD nang libre sa MISSAV-J na may araw-araw na updates." },
-    studio: { t: "%s Studio JAV Videos Free HD | MISSAV-J", d: "Galugarin ang opisyal na %s studio JAV releases sa MISSAV-J at mag-stream sa HD nang libre." },
+    studio: { t: "%s Studio JAV Videos Libre sa HD | MISSAV-J", d: "Galugarin ang opisyal na %s studio JAV releases sa MISSAV-J at mag-stream sa HD nang libre." },
     trending: { t: "Trending JAV Videos — Pinakasikat sa HD | MISSAV-J", d: "Panoorin ang pinakasikat at pinakamaraming views na HD JAV videos ngayong araw sa MISSAV-J." },
     recent: { t: "Pinakabagong JAV Releases Ngayon — Daily HD Updates | MISSAV-J", d: "Panoorin ang mga pinakabagong JAV release codes ngayong araw sa HD nang libre sa MISSAV-J." },
     actors: { t: "Direktoryo ng JAV Actresses (2,400+ Stars) | MISSAV-J", d: "I-browse ang 2,400+ JAV actresses ayon sa alpabeto sa MISSAV-J kasama ang buong filmography." },

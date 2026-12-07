@@ -3067,9 +3067,9 @@ test('traffic breakthrough: concise Watch <title>, semantic card links, WRS SSR 
   assert.match(baseHtml, />Popular Actors<\/span>/);
   assert.doesNotMatch(baseHtml, />(?:Beranda|Populer \(Trending\)|Tonton Nanti|Riwayat Sesi|Aktor Populer|Studio Populer)</);
   assert.doesNotMatch(baseHtml, /title="Toggle Tema"/);
-  assert.match(swSrc, /popular_actors\.js\?v=2\.8\.114/);
-  assert.match(swSrc, /hub-content\.js\?v=2\.8\.114/);
-  assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.114/);
+  assert.match(swSrc, /popular_actors\.js\?v=2\.8\.115/);
+  assert.match(swSrc, /hub-content\.js\?v=2\.8\.115/);
+  assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.115/);
 });
 
 test('noindex discovery guard: client chips link only indexable taxonomies', async () => {
@@ -3181,7 +3181,7 @@ test('noindex discovery guard: client chips link only indexable taxonomies', asy
     assert.ok(routes.exclude.includes('/api/categories.json'));
     assert.match(swSrc, /\/api\/actors\.json['"][\s\S]*ONE_DAY/);
     assert.match(swSrc, /\/api\/categories\.json['"][\s\S]*ONE_DAY/);
-    assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.114/);
+    assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.115/);
     assert.match(playerSrc, /renderTaxonomyLink\(/);
     assert.doesNotMatch(playerSrc, /<a href="\$\{baseHref\}\?name=Other"|<a href="\/\$\{lang\}\/studio\?name=Other"/);
     assert.match(playerSrc, /glamournakedemployee\.com/);
@@ -3486,11 +3486,11 @@ test('curated hub link hygiene: zero 404, 301 alias, or noindex crawl-trap links
   assert.match(categoriesSrc, /role="link"[^>]*taxonomy-link-thin[^>]*data-nav-href="\$\{catHref\}"/);
   assert.match(studiosSrc, /isThinStudio[\s\S]*role="link"[^>]*taxonomy-link-thin[^>]*data-nav-href="\$\{studioHref\}"/);
 
-  // Adsterra & v2.8.114 invariants
+  // Adsterra & v2.8.115 invariants
   assert.match(indexHtml, /sufae\.com/);
   assert.match(indexHtml, /carwheelcn\.com/);
-  assert.match(indexHtml, /app\.js\?v=2\.8\.114/);
-  assert.match(swSrc, /missavj-cache-v2\.8\.114/);
+  assert.match(indexHtml, /app\.js\?v=2\.8\.115/);
+  assert.match(swSrc, /missavj-cache-v2\.8\.115/);
 
   // Chromium GPU black-thumbnail regression guard: prevent idle GPU layer exhaustion & hidden backdrop-filter
   const componentsBuf = await readFile(new URL('assets/css/components.css', ROOT));
@@ -3881,8 +3881,9 @@ test('v2.8.109 indexing & video breakthrough: zero-delay bot iframe, 503 Watch S
   for (const route of ['/history', '/*/history', '/watch-later', '/*/watch-later', '/search', '/*/search']) {
     assert.match(headersTxt, new RegExp(`${route.replace(/[/*]/g, '\\$&')}\\r?\\n\\s+X-Robots-Tag: noindex, nofollow`), `_headers missing noindex for ${route}`);
   }
-  assert.match(indexHtml, /<a href="\/en\/watch-later" rel="nofollow">/);
-  assert.match(indexHtml, /<a href="\/en\/history" rel="nofollow">/);
+  assert.match(indexHtml, /<button type="button" class="nav-item" data-nav-href="\/watch-later">/);
+  assert.match(indexHtml, /<button type="button" class="nav-item" data-nav-href="\/history">/);
+  assert.doesNotMatch(indexHtml, /<a\b[^>]*href="[^"]*\/(?:history|watch-later)"/i, 'Private localStorage routes must not expose crawlable <a href> links in sidebar');
   assert.equal((robotsTxt.match(/^Sitemap:/gm) || []).length, 1, 'robots.txt must declare exactly one canonical Sitemap index');
   assert.doesNotMatch(robotsTxt, /^Disallow:\s*\/(?:\*\/)?(?:history|watch-later|search)\s*$/m, 'robots.txt must not block crawlers from reading X-Robots-Tag noindex on private routes');
 
@@ -4534,4 +4535,100 @@ test('v2.8.114 Bing identical meta descriptions elimination: bare 301s, msnbot S
     assert.ok(d.length >= 130 && d.length <= 160, `SEO_I18N.en.${key} desc length ${d.length} outside 130-160`);
   }
   assert.match(i18nSrc, /\bmeta_popular_actors_desc\s*:/);
+});
+
+test('v2.8.115 Bing identical titles elimination: zero private sidebar hrefs, history/watch-later titles, URL normalization, Watch edition title preservation, and 0 SEO_I18N collisions', async () => {
+  const { onRequest } = await importSource('functions/[[catchall]].js');
+  const [indexHtml, workerSrc, appSrc, playerSrc, i18nSrc] = await Promise.all([
+    readFile(new URL('index.html', ROOT), 'utf8'),
+    readFile(new URL('functions/[[catchall]].js', ROOT), 'utf8'),
+    readFile(new URL('assets/js/app.js', ROOT), 'utf8'),
+    readFile(new URL('assets/js/player.js', ROOT), 'utf8'),
+    readFile(new URL('assets/js/i18n.js', ROOT), 'utf8')
+  ]);
+
+  // 1. Sidebar uses non-crawlable SPA buttons for Watch Later & Session History (zero <a href> across localized SSR)
+  assert.match(indexHtml, /<button type="button" class="nav-item" data-nav-href="\/watch-later">/);
+  assert.match(indexHtml, /<button type="button" class="nav-item" data-nav-href="\/history">/);
+  assert.doesNotMatch(indexHtml, /<a\b[^>]*href="[^"]*\/(?:history|watch-later)"/i);
+
+  // 2. app.js defines titles & descriptions for /history and /watch-later, removes legacy title, and normalizes URLs cleanly
+  assert.match(appSrc, /'\/history'\s*:/);
+  assert.match(appSrc, /'\/watch-later'\s*:/);
+  assert.doesNotMatch(appSrc, /MISSAV-J \| Premium JAV Streaming/);
+  assert.match(appSrc, /document\.title = pageTitle;/);
+  assert.match(appSrc, /while \(langPattern\.test\(cleanPathPart\)\)/);
+  assert.match(appSrc, /cleanPathPart === '\/' \? '\/' : cleanPathPart/);
+  assert.match(appSrc, /button\[data-nav-href\]/);
+  assert.match(playerSrc, /missavJFormatWatchDocTitle/);
+
+  // 3. i18n.js defines meta_history_desc & meta_watch_later_desc across all 13 locales and strips repeated lang segments in setLang
+  const locales = ['en', 'id', 'zh-TW', 'zh-CN', 'ja', 'ko', 'ms', 'th', 'de', 'fr', 'vi', 'fil', 'pt'];
+  for (const key of ['meta_popular_actors_desc', 'meta_history_desc', 'meta_watch_later_desc']) {
+    const blockMatch = i18nSrc.match(new RegExp(`\\b${key}\\s*:\\s*\\{([\\s\\S]*?)\\n\\s*\\}`));
+    assert.ok(blockMatch, `Missing dictionary block for ${key}`);
+    for (const loc of locales) {
+      const locKeyPattern = loc.includes('-') ? `'${loc}'` : `(?:${loc}|'${loc}')`;
+      assert.match(blockMatch[1], new RegExp(`${locKeyPattern}\\s*:\\s*'[^']+'`), `Missing ${loc} translation in ${key}`);
+    }
+  }
+  assert.match(i18nSrc, /while \(segments\.length > 0 && LANGS\.some\(l => l\.code\.toLowerCase\(\) === segments\[0\]\.toLowerCase\(\)\)\)/);
+
+  // 4. Zero cross-locale title collisions across ALL 13 locales x all SEO_I18N keys
+  const seoBlock = (workerSrc.match(/const SEO_I18N = (\{[\s\S]*?\n\});/) || [])[1];
+  const SEO_I18N = Function(`return (${seoBlock})`)();
+  const seenTitles = new Map();
+  for (const lang of locales) {
+    const dict = SEO_I18N[lang] || {};
+    for (const [k, v] of Object.entries(dict)) {
+      const t = String(v.t || '').trim().toLowerCase();
+      assert.ok(!seenTitles.has(t), `Duplicate SEO_I18N title "${v.t}" between ${seenTitles.get(t)} and ${lang}.${k}`);
+      seenTitles.set(t, `${lang}.${k}`);
+    }
+  }
+
+  // 5. Worker SSR preserves trailing (Uncensored Leak) / (English Subtitle) even when post.code is empty, and /id/en/ returns 404
+  globalThis.caches = { default: new MemoryCache() };
+  globalThis.fetch = async input => {
+    const u = String(input);
+    if (u.includes('/posts/99901')) {
+      return new Response(JSON.stringify({
+        id: 99901,
+        code: '',
+        title: 'DASS-872 Extremely Long Release Headline That Exceeds Seventy Two Characters Before Actress Credit (Uncensored Leak)',
+        slug: 'dass-872-extremely-long-release-headline-uncensored-leak',
+        thumbnail: 'https://d.surrit.com/dass-872/cover-n.jpg',
+        embed_url: 'https://server.apijav.com/?mvapm_embed=99901'
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u.includes('/posts/99902')) {
+      return new Response(JSON.stringify({
+        id: 99902,
+        code: '',
+        title: 'DASS-872 Extremely Long Release Headline That Exceeds Seventy Two Characters Before Actress Credit',
+        slug: 'dass-872-extremely-long-release-headline',
+        thumbnail: 'https://d.surrit.com/dass-872/cover-n.jpg',
+        embed_url: 'https://server.apijav.com/?mvapm_embed=99902'
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const env = {
+    ASSETS: { fetch: async () => new Response(indexHtml, { status: 200, headers: { 'Content-Type': 'text/html' } }) }
+  };
+  const bingHeaders = { 'User-Agent': 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)' };
+
+  const edRes = await onRequest(makeContext({ request: new Request('https://www.missav-j.com/en/watch/dass-872-extremely-long-release-headline-uncensored-leak-99901', { headers: bingHeaders }), env }));
+  const stdRes = await onRequest(makeContext({ request: new Request('https://www.missav-j.com/en/watch/dass-872-extremely-long-release-headline-99902', { headers: bingHeaders }), env }));
+  const edHtml = await edRes.text();
+  const stdHtml = await stdRes.text();
+  const edTitle = (edHtml.match(/<title>([^<]*)<\/title>/i) || [])[1] || '';
+  const stdTitle = (stdHtml.match(/<title>([^<]*)<\/title>/i) || [])[1] || '';
+  assert.match(edTitle, /\(Uncensored Leak\)/, `Expected edition preserved in truncated title: ${edTitle}`);
+  assert.notEqual(edTitle, stdTitle, 'Edition and standard Watch titles must remain distinct after 72-char truncation');
+  assert.doesNotMatch(edHtml, /<a\b[^>]*href="[^"]*\/(?:history|watch-later)"/i, 'SSR Watch HTML must not contain crawlable private sidebar hrefs');
+
+  const dblLangRes = await onRequest(makeContext({ request: new Request('https://www.missav-j.com/id/en/', { headers: bingHeaders }), env }));
+  assert.equal(dblLangRes.status, 404);
+  assert.equal(dblLangRes.headers.get('X-Edge-Mode'), 'NOT-FOUND-404');
 });

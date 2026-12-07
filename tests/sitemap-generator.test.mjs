@@ -378,3 +378,20 @@ test('deduplicateExactVideoClones catches empty-code clones via leading title co
   assert.equal(dedup.canonicalMap['123809'], 'oftr-014-sample-game-123283');
   assert.equal(dedup.canonicalMap['123999'], undefined, 'Distinct uncensored-leak edition must stay separate');
 });
+
+test('deduplicateExactVideoClones collapses coded re-uploads with identical 64-char title lead but differing tails', async () => {
+  const mod = await import('../generate_sitemap.js');
+  const { deduplicateExactVideoClones } = mod.default || mod;
+
+  const sharedLead = 'GANA-3435 Very Long Descriptive Release Title Exceeding Sixty Four Characters Easily For Testing';
+  const input = [
+    post(123538, { code: 'GANA-3435', slug: 'gana-3435-very-long-descriptive', title: `${sharedLead} — Actress A` }),
+    post(123886, { code: '', slug: 'gana-3435-very-long-descriptive-2', title: `${sharedLead} — Actress A Extended Suffix` }),
+    post(123900, { code: 'GANA-3435-ENGLISH-SUBTITLE', slug: 'gana-3435-english-subtitle', title: `${sharedLead} — Actress A` })
+  ];
+
+  const dedup = deduplicateExactVideoClones(input);
+  assert.equal(dedup.skippedCount, 1);
+  assert.deepEqual(dedup.posts.map(p => p.id).sort((a, b) => a - b), [123538, 123900]);
+  assert.equal(dedup.canonicalMap['123886'], 'gana-3435-very-long-descriptive-123538');
+});

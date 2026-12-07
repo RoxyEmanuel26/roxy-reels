@@ -4,7 +4,7 @@
  * serta fungsi lokalisasi statik & dinamis untuk seluruh antarmuka SPA.
  */
 
-import ui from './ui.js?v=2.8.114';
+import ui from './ui.js?v=2.8.115';
 
 // 13-language configuration with circular flag icons from /assets/pics
 export const LANGS = [
@@ -762,6 +762,36 @@ const DICTIONARY = {
     fil: 'Mag-browse ng mga video na may tag na "{name}" sa HD sa MISSAV-J.',
     pt: 'Navegue pelos vídeos com a tag "{name}" em HD no MISSAV-J.'
   },
+  meta_history_desc: {
+    en: 'Review your recently watched JAV videos and local session history on MISSAV-J to quickly resume playback across your favorite HD releases anytime.',
+    id: 'Lihat kembali video JAV yang baru saja Anda tonton dan riwayat sesi lokal di MISSAV-J untuk melanjutkan pemutaran HD dengan cepat kapan saja.',
+    'zh-TW': '查看您最近在 MISSAV-J 觀看的 JAV 影片與本機觀看紀錄，隨時快速繼續播放喜愛的高畫質作品。',
+    'zh-CN': '查看您最近在 MISSAV-J 观看的 JAV 视频与本地观看记录，随时快速继续播放喜爱的高清作品。',
+    ja: 'MISSAV-Jで最近視聴したJAV動画とローカル視聴履歴を確認し、お気に入りのHD作品をいつでもすぐ再生できます。',
+    ko: 'MISSAV-J에서 최근 시청한 JAV 동영상과 로컬 세션 기록을 확인하고 좋아하는 HD 작품을 언제든 이어서 감상하세요.',
+    ms: 'Semak semula video JAV yang baru anda tonton dan sejarah sesi setempat di MISSAV-J untuk menyambung main balik HD dengan pantas.',
+    th: 'ดูวิดีโอ JAV ที่คุณเพิ่งรับชมและประวัติการใช้งานบนเครื่องใน MISSAV-J เพื่อกลับมาเล่นต่อระดับ HD ได้ทุกเมื่อ',
+    de: 'Sehen Sie Ihre kürzlich angesehenen JAV-Videos und den lokalen Sitzungsverlauf auf MISSAV-J, um HD-Wiedergaben jederzeit fortzusetzen.',
+    fr: 'Consultez vos vidéos JAV récemment visionnées et votre historique local sur MISSAV-J pour reprendre la lecture HD à tout moment.',
+    vi: 'Xem lại các video JAV bạn vừa xem gần đây và lịch sử phiên cục bộ trên MISSAV-J để tiếp tục phát HD nhanh chóng bất cứ lúc nào.',
+    fil: 'Tingnan ang mga kamakailang napanood mong JAV videos at local session history sa MISSAV-J para mabilis na maipagpatuloy ang HD playback.',
+    pt: 'Reveja seus vídeos JAV assistidos recentemente e o histórico local de sessão no MISSAV-J para retomar a reprodução em HD rapidamente.'
+  },
+  meta_watch_later_desc: {
+    en: 'Access your personal Watch Later playlist of saved HD JAV videos on MISSAV-J, stored privately in your browser for quick one-click replay anytime.',
+    id: 'Akses daftar putar Tonton Nanti pribadi Anda berisi video JAV HD tersimpan di MISSAV-J, disimpan privat di browser untuk diputar kapan saja.',
+    'zh-TW': '存取您在 MISSAV-J 收藏的個人稍後觀看高清 JAV 影片清單，僅私密儲存在您的瀏覽器中隨時一鍵播放。',
+    'zh-CN': '访问您在 MISSAV-J 收藏的个人稍后观看高清 JAV 视频列表，仅私密保存在您的浏览器中随时一键播放。',
+    ja: 'MISSAV-Jで保存したお気に入りのHD JAV動画「後で見る」リストにブラウザからいつでもワンクリックでアクセスできます。',
+    ko: 'MISSAV-J에서 저장한 나만의 나중에 보기 HD JAV 재생목록에 브라우저에서 언제든 원클릭으로 빠르게 접속하세요.',
+    ms: 'Akses senarai main Simpan Tonton Nanti peribadi anda bagi video JAV HD tersimpan di MISSAV-J secara terus dari pelayar anda.',
+    th: 'เข้าถึงเพลย์ลิสต์ดูภายหลังส่วนตัวสำหรับวิดีโอ JAV HD ที่คุณบันทึกไว้บน MISSAV-J ผ่านเบราว์เซอร์ได้ทันทีทุกเวลา',
+    de: 'Greifen Sie auf Ihre persönliche Später-ansehen-Playlist gespeicherter HD-JAV-Videos auf MISSAV-J direkt in Ihrem Browser zu.',
+    fr: 'Accédez à votre liste personnelle À regarder plus tard de vidéos JAV HD enregistrées sur MISSAV-J directement depuis votre navigateur.',
+    vi: 'Truy cập danh sách Xem sau cá nhân gồm các video JAV HD đã lưu trên MISSAV-J ngay trên trình duyệt của bạn chỉ với một chạm.',
+    fil: 'I-access ang iyong personal na Watch Later playlist ng mga naka-save na HD JAV videos sa MISSAV-J nang direkta sa iyong browser.',
+    pt: 'Acesse sua lista pessoal Assistir mais tarde de vídeos JAV em HD salvos no MISSAV-J diretamente no navegador com um clique.'
+  },
   meta_watch_prefix: {
     en: 'Watch',
     id: 'Tonton',
@@ -967,19 +997,14 @@ export function setLang(langCode, triggerRedirect = true) {
   translateStaticUI();
   
   if (triggerRedirect) {
-    const pathname = window.location.pathname;
-    const cleanPath = pathname.replace(/^\//, '');
-    const segments = cleanPath.split('/');
-    const firstSegment = segments[0] || '';
-    const isLangSegment = LANGS.some(l => l.code === firstSegment);
-    
-    let newPathname = '';
-    if (isLangSegment) {
-      segments[0] = langCode;
-      newPathname = '/' + segments.join('/') + window.location.search;
-    } else {
-      newPathname = '/' + langCode + (pathname.startsWith('/') ? '' : '/') + pathname + window.location.search;
+    const pathname = window.location.pathname || '/';
+    const segments = pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+    // Strip all repeated leading language segments (case-insensitive) to prevent double-lang paths like /id/en/
+    while (segments.length > 0 && LANGS.some(l => l.code.toLowerCase() === segments[0].toLowerCase())) {
+      segments.shift();
     }
+    const restPath = segments.length > 0 ? '/' + segments.join('/') : '/';
+    const newPathname = `/${langCode}${restPath}${window.location.search}`;
     
     history.pushState(null, '', newPathname);
     window.dispatchEvent(new PopStateEvent('popstate'));
