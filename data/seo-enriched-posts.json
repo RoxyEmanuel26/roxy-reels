@@ -1,8 +1,8 @@
 {
   "_meta": {
     "version": "1.0.0",
-    "last_updated": "2026-12-07T11:44:13.156Z",
-    "total_enriched": 3874
+    "last_updated": "2026-12-08T13:24:25.816Z",
+    "total_enriched": 3877
   },
   "posts": {
     "119": {
@@ -15315,11 +15315,38 @@
     },
     "16010": {
       "video_id": "16010",
+      "seo_title": "PRGO-253 Maya - Peron Guerion HD Release",
+      "meta_description": "Watch PRGO-253 featuring Maya, produced by Peron Guerion. Experience high-definition Japanese adult entertainment with creampie themes.",
+      "summary": "PRGO-253 features Japanese adult performer Maya in a high-definition production by studio Peron Guerion (ペロン・ゲリオン). The release emphasizes themes of secret intimacy, beautiful breasts, and creampie scenes.",
+      "highlights": [
+        "Stars actress Maya",
+        "Produced by studio Peron Guerion (ペロン・ゲリオン)",
+        "Features creampie and oral sex themes",
+        "High-definition video quality"
+      ],
+      "tags": [
+        "PRGO-253",
+        "Maya",
+        "Peron Guerion",
+        "Beautiful Breasts",
+        "Creampie",
+        "HD"
+      ],
+      "faq": [
+        {
+          "q": "Who stars in this video?",
+          "a": "PRGO-253 features adult actress Maya."
+        },
+        {
+          "q": "What studio produced this title?",
+          "a": "This title was produced by Peron Guerion (ペロン・ゲリオン)."
+        }
+      ],
       "source_hash": "5a11faaee98597af1cacd0176ccad887",
-      "status": "failed",
-      "error": "Empty response from Gemini",
-      "attempts": 3,
-      "generated_at": "2026-12-06T10:33:08.338Z"
+      "status": "enriched",
+      "model": "gemini-3.5-flash",
+      "attempts": 4,
+      "generated_at": "2026-12-08T13:24:25.816Z"
     },
     "16045": {
       "video_id": "16045",
@@ -30079,6 +30106,41 @@
       "model": "gemini-3.5-flash",
       "attempts": 1,
       "generated_at": "2026-12-03T01:00:07.744Z"
+    },
+    "31706": {
+      "video_id": "31706",
+      "seo_title": "HEYZO-2993 Mona Hayami: Sexual Massage Scene",
+      "meta_description": "Explore HEYZO-2993 starring Mona Hayami in an uncensored Japanese adult video focused on intimate sexual massage and pleasure routines.",
+      "summary": "HEYZO-2993 stars Mona Hayami in an uncensored adult video centered around sensual massage therapy. Produced by the HEYZO studio, the feature showcases high-definition visuals and intimate performances.",
+      "highlights": [
+        "Stars popular actress Mona Hayami",
+        "Produced by HEYZO studio",
+        "Sensual adult massage theme",
+        "Uncensored Japanese release"
+      ],
+      "tags": [
+        "HEYZO-2993",
+        "Mona Hayami",
+        "HEYZO",
+        "Uncensored",
+        "Japanese",
+        "Massage"
+      ],
+      "faq": [
+        {
+          "q": "Who stars in this video?",
+          "a": "HEYZO-2993 stars Japanese adult actress Mona Hayami."
+        },
+        {
+          "q": "What studio produced this title?",
+          "a": "This video was produced and released by HEYZO."
+        }
+      ],
+      "source_hash": "b880060219cefbbac7ab2c0c4e9d4d10",
+      "status": "enriched",
+      "model": "gemini-3.5-flash",
+      "attempts": 1,
+      "generated_at": "2026-12-08T13:24:25.816Z"
     },
     "31725": {
       "video_id": "31725",
@@ -56455,6 +56517,39 @@
       "model": "gemini-3.5-flash",
       "attempts": 1,
       "generated_at": "2026-12-03T01:03:51.148Z"
+    },
+    "58575": {
+      "video_id": "58575",
+      "seo_title": "FC2-PPV-4558512 Uncensored Japanese Release",
+      "meta_description": "Watch FC2-PPV-4558512, an uncensored Japanese adult release. Discover full metadata, categories, and production details online now.",
+      "summary": "FC2-PPV-4558512 is an uncensored Japanese adult video featured on the FC2 platform. It highlights independent production standards with authentic performance elements. The title offers an unscripted look into Japanese adult video content.",
+      "highlights": [
+        "Authentic FC2-PPV Japanese release",
+        "Features uncensored video footage",
+        "Indie amateur production style"
+      ],
+      "tags": [
+        "FC2-PPV-4558512",
+        "FC2",
+        "Uncensored",
+        "Japanese",
+        "Amateur"
+      ],
+      "faq": [
+        {
+          "q": "Who stars in this video?",
+          "a": "The specific performer for FC2-PPV-4558512 is unlisted in the official metadata."
+        },
+        {
+          "q": "What studio produced this title?",
+          "a": "This title was released independently via the FC2 platform."
+        }
+      ],
+      "source_hash": "0f8ad3934d40310cd89d94c646c4420c",
+      "status": "enriched",
+      "model": "gemini-3.5-flash",
+      "attempts": 1,
+      "generated_at": "2026-12-08T13:24:25.816Z"
     },
     "58582": {
       "video_id": "58582",
