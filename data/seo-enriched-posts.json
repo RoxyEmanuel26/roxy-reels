@@ -1,7 +1,7 @@
 {
   "_meta": {
     "version": "1.0.0",
-    "last_updated": "2026-12-18T08:27:25.657Z",
+    "last_updated": "2026-12-19T08:05:45.277Z",
     "total_enriched": 4119
   },
   "posts": {
@@ -136662,64 +136662,64 @@
       "source_hash": "472b1c915ef7bda9d58f7adb039c8289",
       "status": "failed",
       "error": "Missing from AI batch output",
-      "attempts": 2,
-      "generated_at": "2026-12-18T08:27:25.657Z"
+      "attempts": 3,
+      "generated_at": "2026-12-19T08:05:45.277Z"
     },
     "128959": {
       "video_id": "128959",
       "source_hash": "f8f1744811d32828a24c9f071a5cf48c",
       "status": "failed",
       "error": "Missing from AI batch output",
-      "attempts": 2,
-      "generated_at": "2026-12-18T08:27:25.657Z"
+      "attempts": 3,
+      "generated_at": "2026-12-19T08:05:45.277Z"
     },
     "128960": {
       "video_id": "128960",
       "source_hash": "567fb35dcd0f129a918eea24bd048ffa",
       "status": "failed",
       "error": "Missing from AI batch output",
-      "attempts": 2,
-      "generated_at": "2026-12-18T08:27:25.657Z"
+      "attempts": 3,
+      "generated_at": "2026-12-19T08:05:45.277Z"
     },
     "128961": {
       "video_id": "128961",
       "source_hash": "18a52553da2bde5bbd8517af4e3de09c",
       "status": "failed",
       "error": "Missing from AI batch output",
-      "attempts": 2,
-      "generated_at": "2026-12-18T08:27:25.657Z"
+      "attempts": 3,
+      "generated_at": "2026-12-19T08:05:45.277Z"
     },
     "128962": {
       "video_id": "128962",
       "source_hash": "50b8ec55c1bc02ac45d850b6e4889795",
       "status": "failed",
       "error": "Missing from AI batch output",
-      "attempts": 2,
-      "generated_at": "2026-12-18T08:27:25.657Z"
+      "attempts": 3,
+      "generated_at": "2026-12-19T08:05:45.277Z"
     },
     "128963": {
       "video_id": "128963",
       "source_hash": "63d2a85088f379caf14bdb06949c0b11",
       "status": "failed",
       "error": "Missing from AI batch output",
-      "attempts": 2,
-      "generated_at": "2026-12-18T08:27:25.657Z"
+      "attempts": 3,
+      "generated_at": "2026-12-19T08:05:45.277Z"
     },
     "128964": {
       "video_id": "128964",
       "source_hash": "7c4c2b64290a33ba8b20c4887b663e38",
       "status": "failed",
       "error": "Missing from AI batch output",
-      "attempts": 2,
-      "generated_at": "2026-12-18T08:27:25.657Z"
+      "attempts": 3,
+      "generated_at": "2026-12-19T08:05:45.277Z"
     },
     "128965": {
       "video_id": "128965",
       "source_hash": "7543bed2774ecea793fd0c2a74099956",
       "status": "failed",
       "error": "Missing from AI batch output",
-      "attempts": 2,
-      "generated_at": "2026-12-18T08:27:25.656Z"
+      "attempts": 3,
+      "generated_at": "2026-12-19T08:05:45.277Z"
     },
     "128966": {
       "video_id": "128966",
