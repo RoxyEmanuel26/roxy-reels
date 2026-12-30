@@ -3067,9 +3067,9 @@ test('traffic breakthrough: concise Watch <title>, semantic card links, WRS SSR 
   assert.match(baseHtml, />Popular Actors<\/span>/);
   assert.doesNotMatch(baseHtml, />(?:Beranda|Populer \(Trending\)|Tonton Nanti|Riwayat Sesi|Aktor Populer|Studio Populer)</);
   assert.doesNotMatch(baseHtml, /title="Toggle Tema"/);
-  assert.match(swSrc, /popular_actors\.js\?v=2\.8\.116/);
-  assert.match(swSrc, /hub-content\.js\?v=2\.8\.116/);
-  assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.116/);
+  assert.match(swSrc, /popular_actors\.js\?v=2\.8\.117/);
+  assert.match(swSrc, /hub-content\.js\?v=2\.8\.117/);
+  assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.117/);
 });
 
 test('noindex discovery guard: client chips link only indexable taxonomies', async () => {
@@ -3181,7 +3181,7 @@ test('noindex discovery guard: client chips link only indexable taxonomies', asy
     assert.ok(routes.exclude.includes('/api/categories.json'));
     assert.match(swSrc, /\/api\/actors\.json['"][\s\S]*ONE_DAY/);
     assert.match(swSrc, /\/api\/categories\.json['"][\s\S]*ONE_DAY/);
-    assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.116/);
+    assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.117/);
     assert.match(playerSrc, /renderTaxonomyLink\(/);
     assert.doesNotMatch(playerSrc, /<a href="\$\{baseHref\}\?name=Other"|<a href="\/\$\{lang\}\/studio\?name=Other"/);
     assert.match(playerSrc, /glamournakedemployee\.com/);
@@ -3489,8 +3489,8 @@ test('curated hub link hygiene: zero 404, 301 alias, or noindex crawl-trap links
   // Adsterra & v2.8.116 invariants
   assert.match(indexHtml, /sufae\.com/);
   assert.match(indexHtml, /carwheelcn\.com/);
-  assert.match(indexHtml, /app\.js\?v=2\.8\.116/);
-  assert.match(swSrc, /missavj-cache-v2\.8\.116/);
+  assert.match(indexHtml, /app\.js\?v=2\.8\.117/);
+  assert.match(swSrc, /missavj-cache-v2\.8\.117/);
 
   // Chromium GPU black-thumbnail regression guard: prevent idle GPU layer exhaustion & hidden backdrop-filter
   const componentsBuf = await readFile(new URL('assets/css/components.css', ROOT));
