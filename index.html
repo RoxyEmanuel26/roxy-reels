@@ -17,7 +17,7 @@
   <meta http-equiv="Delegate-CH" content="Sec-CH-UA https://s.magsrv.com; Sec-CH-UA-Mobile https://s.magsrv.com; Sec-CH-UA-Arch https://s.magsrv.com; Sec-CH-UA-Model https://s.magsrv.com; Sec-CH-UA-Platform https://s.magsrv.com; Sec-CH-UA-Platform-Version https://s.magsrv.com; Sec-CH-UA-Bitness https://s.magsrv.com; Sec-CH-UA-Full-Version-List https://s.magsrv.com; Sec-CH-UA-Full-Version https://s.magsrv.com;">
   
   <!-- SEO Meta Tags -->
-  <title>MISSAV-J | Watch Free HD JAV Online — 120,000+ Videos Daily</title>
+  <title>MISSAV-J — Free HD JAV Streaming, 120,000+ Videos Daily</title>
   <meta name="description" id="meta-description" content="Stream 120,000+ HD JAV videos free on MISSAV-J with daily updates, English subtitles, Uncensored Leak releases, top actresses, and studio catalogs.">
   <meta name="author" content="MISSAV-J">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
@@ -29,7 +29,7 @@
   <meta property="og:type" id="og-type" content="website">
   <meta property="og:site_name" content="MISSAV-J">
   <meta property="og:url" id="og-url" content="https://www.missav-j.com/en/">
-  <meta property="og:title" id="og-title" content="MISSAV-J | Watch Free HD JAV Online — 120,000+ Videos Daily">
+  <meta property="og:title" id="og-title" content="MISSAV-J — Free HD JAV Streaming, 120,000+ Videos Daily">
   <meta property="og:description" id="og-description" content="Stream 120,000+ HD JAV videos free on MISSAV-J with daily updates, English subtitles, Uncensored Leak releases, top actresses, and studio catalogs.">
   <meta property="og:image" id="og-image" content="https://www.missav-j.com/assets/images/logo.webp">
   <meta property="og:image:width" content="250">
@@ -40,41 +40,63 @@
   
   <!-- Twitter Card -->
   <meta name="twitter:card" id="twitter-card" content="summary">
-  <meta name="twitter:title" id="twitter-title" content="MISSAV-J | Watch Free HD JAV Online — 120,000+ Videos Daily">
+  <meta name="twitter:title" id="twitter-title" content="MISSAV-J — Free HD JAV Streaming, 120,000+ Videos Daily">
   <meta name="twitter:description" id="twitter-description" content="Stream 120,000+ HD JAV videos free on MISSAV-J with daily updates, English subtitles, Uncensored Leak releases, top actresses, and studio catalogs.">
   <meta name="twitter:image" id="twitter-image" content="https://www.missav-j.com/assets/images/logo.webp">
-  <meta name="twitter:image:alt" id="twitter-image-alt" content="MISSAV-J | Watch Free HD JAV Online — 120,000+ Videos Daily">
+  <meta name="twitter:image:alt" id="twitter-image-alt" content="MISSAV-J — Free HD JAV Streaming, 120,000+ Videos Daily">
 
   <!-- og:video dan twitter:player hanya di-inject oleh Worker saat halaman Watch -->
   <!-- Tidak ada static placeholder di sini agar tidak ada empty content="" yang error -->
 
 
-  <!-- JSON-LD Structured Data (dynamically updated by app.js) -->
+  <!-- JSON-LD Structured Data (dynamically updated by app.js & Edge SSR) -->
   <script type="application/ld+json" id="json-ld-data">
   {
     "@context": "https://schema.org",
-    "@type": "WebSite",
-    "name": "MISSAV-J",
-    "alternateName": "MISSAV-J Free HD JAV Streaming",
-    "url": "https://www.missav-j.com/en/",
-    "description": "Stream 120,000+ HD JAV videos free on MISSAV-J with daily updates, English subtitles, Uncensored Leak releases, top actresses, and studio catalogs.",
-    "inLanguage": "en",
-    "potentialAction": {
-      "@type": "SearchAction",
-      "target": "https://www.missav-j.com/en/search?q={search_term_string}",
-      "query-input": "required name=search_term_string"
-    },
-    "publisher": {
-      "@type": "Organization",
-      "name": "MISSAV-J",
-      "url": "https://www.missav-j.com/en/",
-      "logo": {
-        "@type": "ImageObject",
-        "url": "https://www.missav-j.com/assets/images/logo.webp",
-        "width": 192,
-        "height": 192
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://www.missav-j.com/#website",
+        "name": "MISSAV-J",
+        "alternateName": "MISSAV-J Free HD JAV Streaming",
+        "url": "https://www.missav-j.com/en/",
+        "description": "Stream 120,000+ HD JAV videos free on MISSAV-J with daily updates, English subtitles, Uncensored Leak releases, top actresses, and studio catalogs.",
+        "inLanguage": "en",
+        "publisher": {
+          "@id": "https://www.missav-j.com/#organization"
+        },
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": {
+            "@type": "EntryPoint",
+            "urlTemplate": "https://www.missav-j.com/en/search?q={search_term_string}"
+          },
+          "query-input": "required name=search_term_string"
+        }
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://www.missav-j.com/#organization",
+        "name": "MISSAV-J",
+        "url": "https://www.missav-j.com/en/",
+        "logo": {
+          "@type": "ImageObject",
+          "@id": "https://www.missav-j.com/#logo",
+          "url": "https://www.missav-j.com/assets/images/logo.webp",
+          "width": 192,
+          "height": 192
+        },
+        "sameAs": [
+          "https://t.me/missav_jav_english",
+          "https://t.me/s/missav_jav_english"
+        ],
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "contactType": "customer support",
+          "url": "https://www.missav-j.com/en/contact"
+        }
       }
-    }
+    ]
   }
   </script>
 
@@ -104,10 +126,10 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
 
   <!-- Premium Modular Stylesheets -->
-  <link rel="stylesheet" href="/assets/css/base.css?v=2.8.115">
-  <link rel="stylesheet" href="/assets/css/layout.css?v=2.8.115">
-  <link rel="stylesheet" href="/assets/css/components.css?v=2.8.115">
-  <link rel="stylesheet" href="/assets/css/player.css?v=2.8.115">
+  <link rel="stylesheet" href="/assets/css/base.css?v=2.8.116">
+  <link rel="stylesheet" href="/assets/css/layout.css?v=2.8.116">
+  <link rel="stylesheet" href="/assets/css/components.css?v=2.8.116">
+  <link rel="stylesheet" href="/assets/css/player.css?v=2.8.116">
   <link rel="preload" as="image" href="/assets/images/logo.webp" type="image/webp" fetchpriority="high">
 
   <!-- FIX: Analytics & non-critical scripts placed after all SEO meta tags and stylesheets -->
@@ -115,8 +137,6 @@
   <script src="https://analytics.ahrefs.com/analytics.js" data-key="Bfc18Qs5dsUAGxCfhkU8TQ" async></script>
 </head>
 <body>
-
-  <script data-cfasync="false" src="https://sufae.com/1/206a5938614f53f8c548d410f197cb16"></script>
 
   <!-- Sticky Top Header -->
   <header class="header">
@@ -275,17 +295,89 @@
       <div id="app-content">
         <!-- Halaman-halaman feed / watch akan dirender secara dinamis di sini -->
         <div class="seo-fallback" style="display: contents;">
-          <h1>MISSAV-J | Watch Free HD JAV Online — 120,000+ Videos Daily</h1>
+          <h1>MISSAV-J — Free HD JAV Streaming, 120,000+ Videos Daily</h1>
           <p>Stream 120,000+ HD JAV videos free on MISSAV-J with daily updates, English subtitles, Uncensored Leak releases, top actresses, and studio catalogs.</p>
         </div>
       </div>
+
+      <!-- Persistent Visible SSR Site Directory Footer (Mobile & Desktop Click-Depth 1) -->
+      <footer class="site-footer" id="site-footer" aria-label="Site Directory">
+        <div class="site-footer-grid">
+          <nav class="site-footer-col" aria-label="Browse Catalog">
+            <h2 class="site-footer-heading" data-i18n="sidebar_explore">Explore</h2>
+            <ul class="site-footer-list">
+              <li><a href="/en/" data-i18n="nav_home">Home</a></li>
+              <li><a href="/en/trending" data-i18n="nav_trending">Trending</a></li>
+              <li><a href="/en/recent" data-i18n="nav_recent">Recent</a></li>
+              <li><a href="/en/popular-actors" data-i18n="nav_actors">Popular Actors</a></li>
+              <li><a href="/en/actors" data-i18n="nav_all_actors">All Actors</a></li>
+              <li><a href="/en/categories" data-i18n="nav_all_categories">All Categories</a></li>
+              <li><a href="/en/studios" data-i18n="nav_studios">Popular Studios</a></li>
+            </ul>
+          </nav>
+
+          <nav class="site-footer-col" aria-label="Top Studios">
+            <h2 class="site-footer-heading">Top Studios</h2>
+            <ul class="site-footer-list">
+              <li><a href="/en/studio?name=S1">S1</a></li>
+              <li><a href="/en/studio?name=Madonna">Madonna</a></li>
+              <li><a href="/en/studio?name=Moody%27s">Moody's</a></li>
+              <li><a href="/en/studio?name=SOD">SOD</a></li>
+              <li><a href="/en/studio?name=IdeaPocket">IdeaPocket</a></li>
+              <li><a href="/en/studio?name=PRESTIGE">PRESTIGE</a></li>
+              <li><a href="/en/studio?name=Attackers">Attackers</a></li>
+              <li><a href="/en/studio?name=FALENO">FALENO</a></li>
+            </ul>
+          </nav>
+
+          <nav class="site-footer-col" aria-label="Popular Categories">
+            <h2 class="site-footer-heading">Popular Categories</h2>
+            <ul class="site-footer-list">
+              <li><a href="/en/category?name=Uncensored">Uncensored</a></li>
+              <li><a href="/en/category?name=Uncensored%20leak">Uncensored leak</a></li>
+              <li><a href="/en/category?name=English%20Subtitle">English Subtitle</a></li>
+              <li><a href="/en/category?name=4K">4K</a></li>
+              <li><a href="/en/category?name=Married%20Woman">Married Woman</a></li>
+              <li><a href="/en/category?name=Big%20Breasts">Big Breasts</a></li>
+              <li><a href="/en/category?name=Vr">VR</a></li>
+              <li><a href="/en/category?name=Debut">Debut</a></li>
+            </ul>
+          </nav>
+
+          <nav class="site-footer-col" aria-label="Featured Actresses">
+            <h2 class="site-footer-heading">Featured Actresses</h2>
+            <ul class="site-footer-list">
+              <li><a href="/en/actor?name=Yua%20Mikami">Yua Mikami</a></li>
+              <li><a href="/en/actor?name=Saika%20Kawakita">Saika Kawakita</a></li>
+              <li><a href="/en/actor?name=Eimi%20Fukada">Eimi Fukada</a></li>
+              <li><a href="/en/actor?name=Kana%20Momonogi">Kana Momonogi</a></li>
+              <li><a href="/en/actor?name=Remu%20Suzumori">Remu Suzumori</a></li>
+              <li><a href="/en/actor?name=Ichika%20Matsumoto">Ichika Matsumoto</a></li>
+              <li><a href="/en/actor?name=Tsumugi%20Akari">Tsumugi Akari</a></li>
+              <li><a href="/en/actor?name=Yui%20Hatano">Yui Hatano</a></li>
+            </ul>
+          </nav>
+        </div>
+
+        <div class="site-footer-bottom">
+          <div class="site-footer-legal">
+            <a href="/en/2257" data-i18n="legal_2257_link">18 U.S.C. 2257</a>
+            <a href="/en/dmca" data-i18n="legal_dmca_link">DMCA Policy</a>
+            <a href="/en/privacy-policy" data-i18n="legal_privacy_link">Privacy Policy</a>
+            <a href="/en/terms" data-i18n="legal_terms_link">Terms of Service</a>
+            <a href="/en/contact" data-i18n="legal_contact_link">Contact Us</a>
+            <a href="/feed.xml" rel="alternate" type="application/rss+xml">RSS Feed</a>
+          </div>
+          <p class="site-footer-copy">&copy; 2026 MISSAV-J — Free HD JAV Streaming Directory (18+ Adults Only)</p>
+        </div>
+      </footer>
     </main>
   </div>
 
   <!-- SEO Fallback Content (visible for crawlers before JS renders) -->
   <noscript>
     <div style="padding: 20px; color: #ccc;">
-      <h1>MISSAV-J | Watch Free HD JAV Online — 120,000+ Videos Daily</h1>
+      <h1>MISSAV-J — Free HD JAV Streaming, 120,000+ Videos Daily</h1>
       <p>Stream 120,000+ HD JAV videos free on MISSAV-J with daily updates, English subtitles, Uncensored Leak releases, top actresses, and studio catalogs.</p>
       <p>Please enable JavaScript to enjoy the full experience.</p>
     </div>
@@ -318,7 +410,7 @@
 
 
   <!-- Modular SPA Script Bootstrap -->
-  <script type="module" src="/assets/js/app.js?v=2.8.115"></script>
+  <script type="module" src="/assets/js/app.js?v=2.8.116"></script>
 
   <!-- PWA Service Worker Registration -->
   <script>
@@ -333,6 +425,7 @@
     }
   </script>
 
+  <script data-cfasync="false" async src="https://sufae.com/1/206a5938614f53f8c548d410f197cb16"></script>
   <script data-cfasync="false" src="https://carwheelcn.com/14/342ca9d1e39cefa817e38f34b37c114d"></script>
 
 </body>

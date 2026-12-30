@@ -43,26 +43,38 @@ test('sitemap generation is byte-for-byte deterministic and valid', () => {
   assert.equal(first.summary.eligibleVideos, 2);
 });
 
-test('a new ID range changes only its shard and the sitemap index', () => {
-  const before = buildSitemapSet([post(100)], options);
-  const after = buildSitemapSet([post(100), post(1001, { date: '2026-09-02T00:00:00Z' })], options);
-  const names = new Set([...before.files.keys(), ...after.files.keys()]);
-  const changed = [...names].filter(name => before.files.get(name) !== after.files.get(name)).sort();
-  assert.deepEqual(changed, ['sitemap_index.xml', 'sitemap_videos_1000-1999.xml']);
+test('priority-tiered sharding places AI-enriched featured videos first and consolidates catalog into 5,000-URL shards', () => {
+  const enrichedByPostId = new Map([
+    ['100', { status: 'enriched', video_id: '100', meta_description: 'Featured enriched summary.' }]
+  ]);
+  const result = buildSitemapSet(
+    [post(100), post(1001, { date: '2026-09-02T00:00:00Z' })],
+    { ...options, enrichedByPostId, preferredIds: new Set(['100']) }
+  );
+  assert.doesNotThrow(() => validateSitemapSet(result, 2));
+  assert.ok(result.files.has('sitemap_videos_featured_1.xml'));
+  assert.ok(result.files.has('sitemap_videos_catalog_1.xml'));
+  const indexXml = result.files.get('sitemap_index.xml');
+  assert.ok(
+    indexXml.indexOf('sitemap_videos_featured_1.xml') < indexXml.indexOf('sitemap_videos_catalog_1.xml'),
+    'Featured AI-enriched shard must appear before general catalog shard in sitemap_index.xml'
+  );
 });
 
-test('promotion removes stale page-based sitemap files only after a valid set exists', async () => {
+test('promotion removes stale range-based sitemap files only after a valid consolidated set exists', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'roxy-sitemap-test-'));
   await writeFile(join(directory, 'sitemap_videos_1.xml'), '<stale/>', 'utf8');
+  await writeFile(join(directory, 'sitemap_videos_0-999.xml'), '<stale-range/>', 'utf8');
   await writeFile(join(directory, 'notes.txt'), 'keep', 'utf8');
   const result = buildSitemapSet([post(100)], options);
   validateSitemapSet(result, 1);
   const changes = promoteSitemapSet(result.files, directory);
   const names = await readdir(directory);
-  assert.equal(changes.removed, 1);
+  assert.equal(changes.removed, 2);
   assert.ok(!names.includes('sitemap_videos_1.xml'));
+  assert.ok(!names.includes('sitemap_videos_0-999.xml'));
   assert.ok(names.includes('notes.txt'));
-  assert.ok(names.includes('sitemap_videos_0-999.xml'));
+  assert.ok(names.includes('sitemap_videos_catalog_1.xml'));
 });
 
 test('a failed sitemap swap restores the previous complete set', async () => {
@@ -72,7 +84,7 @@ test('a failed sitemap swap restores the previous complete set', async () => {
   const updated = buildSitemapSet([post(100), post(1001)], options);
   promoteSitemapSet(initial.files, directory);
   const oldIndex = await readFile(join(directory, 'sitemap_index.xml'), 'utf8');
-  const oldShard = await readFile(join(directory, 'sitemap_videos_0-999.xml'), 'utf8');
+  const oldShard = await readFile(join(directory, 'sitemap_videos_catalog_1.xml'), 'utf8');
 
   const failingFs = Object.create(fs);
   let renameCount = 0;
@@ -84,7 +96,7 @@ test('a failed sitemap swap restores the previous complete set', async () => {
 
   assert.throws(() => promoteSitemapSet(updated.files, directory, failingFs), /injected staging failure/);
   assert.equal(await readFile(join(directory, 'sitemap_index.xml'), 'utf8'), oldIndex);
-  assert.equal(await readFile(join(directory, 'sitemap_videos_0-999.xml'), 'utf8'), oldShard);
+  assert.equal(await readFile(join(directory, 'sitemap_videos_catalog_1.xml'), 'utf8'), oldShard);
   assert.deepEqual(await readdir(parent), ['sitemaps']);
 });
 
@@ -293,7 +305,7 @@ test('sitemap uses enriched descriptions, strips third-party brand tags, and add
   const result = buildSitemapSet(input, { ...options, enrichedByPostId });
   validateSitemapSet(result, 1);
 
-  const videoXml = result.files.get('sitemap_videos_0-999.xml');
+  const videoXml = result.files.get('sitemap_videos_featured_1.xml');
   assert.match(videoXml, /<video:description>English Subtitle — Curated release synopsis with full cast overview\.<\/video:description>/);
   assert.doesNotMatch(videoXml, /<video:tag>(?:123av|missav|missav-j|javtiful)<\/video:tag>/i);
   assert.match(videoXml, /<video:tag>IdeaPocket<\/video:tag>/);
@@ -311,7 +323,7 @@ test('curated priority sitemap keeps enriched, latest, and top-views videos whil
   assert.equal(parseMaxVideosLimit('15000'), 15000);
   assert.equal(parseMaxVideosLimit('all'), Infinity);
   assert.equal(parseMaxVideosLimit('0'), Infinity);
-  assert.equal(parseMaxVideosLimit(''), 15000);
+  assert.equal(parseMaxVideosLimit(''), 6000);
 
   const input = [
     post(101, { code: 'OLD-101', title: 'OLD-101 Enriched Classic', views: 50 }),
@@ -340,14 +352,15 @@ test('curated priority sitemap keeps enriched, latest, and top-views videos whil
   // Duplicate canonical map MUST still cover excluded clone 303 -> 302
   assert.equal(result.duplicateCanonicals['303'], 'mid-302-clone-winner-302');
 
-  const shard = result.files.get('sitemap_videos_0-999.xml');
-  assert.match(shard, /-101<\/loc>/);
-  assert.match(shard, /-201<\/loc>/);
-  assert.match(shard, /-401<\/loc>/);
-  assert.match(shard, /-402<\/loc>/);
-  assert.doesNotMatch(shard, /-301<\/loc>/);
-  assert.doesNotMatch(shard, /-302<\/loc>/);
-  assert.doesNotMatch(shard, /-202<\/loc>/);
+  const featuredShard = result.files.get('sitemap_videos_featured_1.xml');
+  const catalogShard = result.files.get('sitemap_videos_catalog_1.xml');
+  assert.match(featuredShard, /-101<\/loc>/);
+  assert.match(catalogShard, /-201<\/loc>/);
+  assert.match(catalogShard, /-401<\/loc>/);
+  assert.match(catalogShard, /-402<\/loc>/);
+  assert.doesNotMatch(catalogShard, /-301<\/loc>/);
+  assert.doesNotMatch(catalogShard, /-302<\/loc>/);
+  assert.doesNotMatch(catalogShard, /-202<\/loc>/);
 });
 
 test('buildImageProxyUrl rewrites broken d.surrit.mrstcdn.store to d.surrit.com while preserving fourhoi.mrstcdn.store', () => {

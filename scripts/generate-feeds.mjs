@@ -72,12 +72,8 @@ export function loadLatestFeedItems({
   }
 
   const files = fs.readdirSync(sitemapDir)
-    .filter(name => /^sitemap_videos_\d+-\d+\.xml$/.test(name))
-    .sort((a, b) => {
-      const aNum = Number((a.match(/(\d+)-/) || [])[1] || 0);
-      const bNum = Number((b.match(/(\d+)-/) || [])[1] || 0);
-      return bNum - aNum;
-    });
+    .filter(name => /^(?:sitemap_videos_(?:featured|catalog)_\d+\.xml|sitemap_videos_\d+-\d+\.xml)$/.test(name))
+    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
 
   const items = [];
   const seenIds = new Set();
@@ -121,7 +117,6 @@ export function loadLatestFeedItems({
         tags
       });
     }
-    if (items.length >= maxItems * 2) break;
   }
 
   return items

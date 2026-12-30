@@ -2825,7 +2825,7 @@ test('growth SEO upgrades: 8 related links, 24-item SSR pagination, Kanji Profil
     env
   }));
   const actorHtml = await actorRes.text();
-  assert.match(actorHtml, /<title>Yua Mikami \(三上悠亜\) JAV Videos/);
+  assert.match(actorHtml, /<title>Yua Mikami \(三上悠亜\) JAV Filmography/);
   assert.match(actorHtml, /"name":\s*"Yua Mikami"/);
   assert.match(actorHtml, /"alternateName":\s*"三上悠亜"/);
   assert.ok(listingRequestedUrls.some(u => u.includes('per_page=24')), 'Listing SSR must request per_page=24');
@@ -3067,9 +3067,9 @@ test('traffic breakthrough: concise Watch <title>, semantic card links, WRS SSR 
   assert.match(baseHtml, />Popular Actors<\/span>/);
   assert.doesNotMatch(baseHtml, />(?:Beranda|Populer \(Trending\)|Tonton Nanti|Riwayat Sesi|Aktor Populer|Studio Populer)</);
   assert.doesNotMatch(baseHtml, /title="Toggle Tema"/);
-  assert.match(swSrc, /popular_actors\.js\?v=2\.8\.115/);
-  assert.match(swSrc, /hub-content\.js\?v=2\.8\.115/);
-  assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.115/);
+  assert.match(swSrc, /popular_actors\.js\?v=2\.8\.116/);
+  assert.match(swSrc, /hub-content\.js\?v=2\.8\.116/);
+  assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.116/);
 });
 
 test('noindex discovery guard: client chips link only indexable taxonomies', async () => {
@@ -3181,7 +3181,7 @@ test('noindex discovery guard: client chips link only indexable taxonomies', asy
     assert.ok(routes.exclude.includes('/api/categories.json'));
     assert.match(swSrc, /\/api\/actors\.json['"][\s\S]*ONE_DAY/);
     assert.match(swSrc, /\/api\/categories\.json['"][\s\S]*ONE_DAY/);
-    assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.115/);
+    assert.match(swSrc, /taxonomy-index\.js\?v=2\.8\.116/);
     assert.match(playerSrc, /renderTaxonomyLink\(/);
     assert.doesNotMatch(playerSrc, /<a href="\$\{baseHref\}\?name=Other"|<a href="\/\$\{lang\}\/studio\?name=Other"/);
     assert.match(playerSrc, /glamournakedemployee\.com/);
@@ -3486,11 +3486,11 @@ test('curated hub link hygiene: zero 404, 301 alias, or noindex crawl-trap links
   assert.match(categoriesSrc, /role="link"[^>]*taxonomy-link-thin[^>]*data-nav-href="\$\{catHref\}"/);
   assert.match(studiosSrc, /isThinStudio[\s\S]*role="link"[^>]*taxonomy-link-thin[^>]*data-nav-href="\$\{studioHref\}"/);
 
-  // Adsterra & v2.8.115 invariants
+  // Adsterra & v2.8.116 invariants
   assert.match(indexHtml, /sufae\.com/);
   assert.match(indexHtml, /carwheelcn\.com/);
-  assert.match(indexHtml, /app\.js\?v=2\.8\.115/);
-  assert.match(swSrc, /missavj-cache-v2\.8\.115/);
+  assert.match(indexHtml, /app\.js\?v=2\.8\.116/);
+  assert.match(swSrc, /missavj-cache-v2\.8\.116/);
 
   // Chromium GPU black-thumbnail regression guard: prevent idle GPU layer exhaustion & hidden backdrop-filter
   const componentsBuf = await readFile(new URL('assets/css/components.css', ROOT));
@@ -4631,4 +4631,139 @@ test('v2.8.115 Bing identical titles elimination: zero private sidebar hrefs, hi
   const dblLangRes = await onRequest(makeContext({ request: new Request('https://www.missav-j.com/id/en/', { headers: bingHeaders }), env }));
   assert.equal(dblLangRes.status, 404);
   assert.equal(dblLangRes.headers.get('X-Edge-Mode'), 'NOT-FOUND-404');
+});
+
+test('v2.8.116 Master SEO Breakthrough: WRS snapshot parity, persistent SSR footer & breadcrumbs, 34+ hub guides, semantic tables, connected Schema graph, AI search bots & non-blocking Adsterra', async () => {
+  const { onRequest } = await importSource('functions/[[catchall]].js');
+  const { runInternalLinkGraphAudit } = await import('../scripts/internal-link-graph.mjs');
+  const [indexHtml, robotsTxt, appSrc, playerSrc, feedSrc, uiSrc, hubGuidesRaw, workflowYml] = await Promise.all([
+    readFile(new URL('index.html', ROOT), 'utf8'),
+    readFile(new URL('robots.txt', ROOT), 'utf8'),
+    readFile(new URL('assets/js/app.js', ROOT), 'utf8'),
+    readFile(new URL('assets/js/player.js', ROOT), 'utf8'),
+    readFile(new URL('assets/js/feed.js', ROOT), 'utf8'),
+    readFile(new URL('assets/js/ui.js', ROOT), 'utf8'),
+    readFile(new URL('assets/seo/hub-guides.json', ROOT), 'utf8'),
+    readFile(new URL('.github/workflows/weekly-sitemap.yml', ROOT), 'utf8')
+  ]);
+
+  // 1. Pillar 1: WRS snapshot captured BEFORE mainApp.innerHTML = '' & Human/Bot AI parity via static CDN shards
+  const snapIdx = appSrc.indexOf('window.__MISSAV_SSR_SNAPSHOT = {');
+  const clearIdx = appSrc.indexOf("mainApp.innerHTML = '';", snapIdx);
+  assert.ok(snapIdx > 0 && clearIdx > snapIdx, 'app.js must capture __MISSAV_SSR_SNAPSHOT before clearing mainApp.innerHTML');
+  assert.match(playerSrc, /window\.missavJGetSsrSnapshot/, 'player.js must consume pre-clear SSR snapshot');
+  assert.match(playerSrc, /\/assets\/seo\/enriched\/\$\{bucket\}\.json/, 'player.js must fetch static CDN AI enrichment shards for human parity');
+  assert.match(feedSrc, /window\.missavJGetSsrSnapshot/, 'feed.js must consume pre-clear SSR snapshot');
+  assert.match(feedSrc, /id="ssr-preserved-editorial"/, 'feed.js must preserve SSR editorial tables/guides on crawler hydration');
+
+  // 2. Pillar 2: Persistent visible SSR footer outside #app-content + visible breadcrumbs in ui.js
+  assert.match(indexHtml, /<footer class="site-footer" id="site-footer"/, 'index.html must include persistent visible SSR footer');
+  assert.ok(indexHtml.indexOf('id="site-footer"') > indexHtml.indexOf('id="app-content"'), 'site-footer must sit outside #app-content');
+  assert.match(uiSrc, /<ol class="breadcrumb-list">/, 'ui.js renderBreadcrumbs must render visible breadcrumb list');
+
+  // 3. Pillar 3: 34+ hub guides in static JSON (0 Worker bloat)
+  const hubGuidesJson = JSON.parse(hubGuidesRaw);
+  const guideKeys = Object.keys(hubGuidesJson.guides || {});
+  assert.ok(guideKeys.length >= 34, `Expected >= 34 hub guides in assets/seo/hub-guides.json, got ${guideKeys.length}`);
+  for (const requiredKey of ['s1', 'madonna', 'moodyz', 'sod-create', 'attackers', 'idea-pocket', 'fitch', 'faleno', 'premium', 'kawaii', 'wanz-factory', 'e-body', 'prestige', 'faleno-tube', 'uncensored', 'uncensored-leak', 'english-subtitle', '4k', 'vr']) {
+    assert.ok(hubGuidesJson.guides[requiredKey], `Missing required hub guide: ${requiredKey}`);
+  }
+
+  // 4. Pillar 5: Non-blocking Adsterra Popunder + all 4 monetization scripts preserved + AI search crawlers allowed
+  assert.match(indexHtml, /<script data-cfasync="false" async src="https:\/\/sufae\.com\/1\/206a5938614f53f8c548d410f197cb16"><\/script>/);
+  assert.ok(indexHtml.indexOf('sufae.com/1/206a5938614f53f8c548d410f197cb16') > indexHtml.indexOf('</footer>'), 'sufae.com Popunder script must load after main/footer so it never blocks first paint');
+  assert.match(indexHtml, /carwheelcn\.com\/14\/342ca9d1e39cefa817e38f34b37c114d/);
+  for (const bot of ['OAI-SearchBot', 'Perplexity-User', 'Claude-SearchBot', 'Claude-User', 'MistralAI-User', 'Meta-ExternalAgent']) {
+    assert.match(robotsTxt, new RegExp(`User-agent:\\s*${bot}`), `robots.txt must allow ${bot}`);
+  }
+
+  // 5. Pillar 6: Workflow uses gemini-2.5-flash, SITEMAP_MAX_VIDEOS='6000', and stages telegram-history.json
+  assert.match(workflowYml, /GEMINI_MODEL:\s*'gemini-2\.5-flash'/);
+  assert.match(workflowYml, /SITEMAP_MAX_VIDEOS:\s*'6000'/);
+  assert.match(workflowYml, /git add --[^\n]*data\/telegram-history\.json/);
+
+  // 6. Live SSR verification: AI Search Bot + Madonna guide + Watch connected Schema + Japanese footer localization
+  const env = {
+    ASSETS: {
+      fetch: async (input) => {
+        const u = input instanceof URL ? input : new URL(typeof input === 'string' ? input : input.url);
+        if (u.pathname === '/assets/seo/hub-guides.json') {
+          return new Response(hubGuidesRaw, { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return new Response(indexHtml, { status: 200, headers: { 'Content-Type': 'text/html' } });
+      }
+    }
+  };
+  const samplePosts = [
+    {
+      id: 999123,
+      code: 'JUQ-501',
+      slug: 'juq-501-sample-drama',
+      title: 'JUQ-501 Sample Drama',
+      date: '2026-12-20T00:00:00Z',
+      thumbnail: 'https://fourhoi.mrstcdn.store/juq-501/cover-n.jpg',
+      duration: '02:00:00',
+      views: 15000,
+      studio: 'Madonna',
+      actors: ['Yua Mikami', 'Yui Hatano'],
+      categories: ['Married Woman', 'English Subtitle'],
+      embed_url: 'https://server.apijav.com/?mvapm_embed=999123'
+    }
+  ];
+  globalThis.fetch = async (input) => {
+    const u = typeof input === 'string' ? input : input.url;
+    if (u.includes('/posts/999123')) return new Response(JSON.stringify(samplePosts[0]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify(samplePosts), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json', 'X-WP-Total': '88', 'X-WP-TotalPages': '4' }
+    });
+  };
+
+  // OAI-SearchBot gets full SSR on Madonna studio page with static JSON hub guide, semantic table, visible breadcrumb, and CTR title
+  const madonnaRes = await onRequest(makeContext({
+    request: new Request('https://www.missav-j.com/en/studio?name=Madonna', {
+      headers: { 'User-Agent': 'Mozilla/5.0 AppleWebKit/537.36 (compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot)' }
+    }),
+    env
+  }));
+  const madonnaHtml = await madonnaRes.text();
+  assert.equal(madonnaRes.status, 200);
+  assert.equal(madonnaRes.headers.get('X-Edge-Mode'), 'SEARCH-SSR');
+  assert.match(madonnaHtml, /<title>Madonna JAV Catalog — Official Studio Codes HD \| MISSAV-J<\/title>/);
+  assert.match(madonnaHtml, /Madonna Official Mature Drama Studio Archive/, 'Static hub-guides.json must render on Madonna studio page');
+  assert.match(madonnaHtml, /<table class="seo-spec-table">/, 'Taxonomy page must render semantic HTML table');
+  assert.match(madonnaHtml, /class="taxonomy-lateral-links"/, 'Taxonomy page must render lateral cross-links');
+  assert.match(madonnaHtml, /<nav class="breadcrumb-nav" id="breadcrumb-nav"/, 'Visible SSR breadcrumb must not have hidden class');
+
+  // Watch page emits connected @id VideoObject + identifier + WatchAction + actor URL + productionCompany URL + semantic spec table
+  const watchRes = await onRequest(makeContext({
+    request: new Request('https://www.missav-j.com/en/watch/juq-501-sample-drama-999123', {
+      headers: { 'User-Agent': 'Googlebot/2.1 (+http://www.google.com/bot.html)' }
+    }),
+    env
+  }));
+  const watchHtml = await watchRes.text();
+  assert.equal(watchRes.status, 200);
+  assert.match(watchHtml, /<table class="seo-spec-table">/, 'Watch SSR must render semantic specification table');
+  assert.match(watchHtml, /"propertyID": "JAV Release Code"/, 'VideoObject must include release code PropertyValue identifier');
+  assert.match(watchHtml, /"@type": "WatchAction"/, 'VideoObject must include WatchAction potentialAction');
+  assert.match(watchHtml, /"https:\/\/www\.missav-j\.com\/en\/studio\?name=Madonna"/, 'VideoObject productionCompany must link to official studio hub');
+  assert.match(watchHtml, /"https:\/\/www\.missav-j\.com\/en\/actor\?name=Yua%20Mikami"/, 'VideoObject actor must link to curated actress hub');
+
+  // Non-EN locale SSR localizes persistent SSR footer links while keeping /feed.xml untouched
+  const jaRes = await onRequest(makeContext({
+    request: new Request('https://www.missav-j.com/ja/studios', {
+      headers: { 'User-Agent': 'Googlebot/2.1 (+http://www.google.com/bot.html)' }
+    }),
+    env
+  }));
+  const jaHtml = await jaRes.text();
+  const jaFooter = (jaHtml.match(/<footer class="site-footer"[\s\S]*?<\/footer>/i) || [''])[0];
+  assert.match(jaFooter, /href="\/ja\/trending"/, 'Persistent SSR footer must localize internal links for /ja/');
+  assert.match(jaFooter, /href="\/feed\.xml"/, 'Persistent SSR footer must preserve root /feed.xml link');
+
+  // Internal Link Graph verification: 0 orphan priority hubs across 14 core/taxonomy/watch routes
+  const audit = await runInternalLinkGraphAudit({ writeReport: false });
+  assert.equal(audit.orphanHubs.length, 0, 'Internal link graph audit must have 0 orphan priority hubs');
+  assert.equal(audit.rows.length, 14);
 });

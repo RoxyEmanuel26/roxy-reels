@@ -12,13 +12,14 @@ const VALID_LANGS = ['zh-TW', 'zh-CN', 'en', 'ja', 'ko', 'ms', 'th', 'de', 'fr',
 // Social preview crawlers do not execute the client-side metadata updater. They
 // must receive complete, stable metadata in the first HTML response.
 const SOCIAL_CRAWLER_REGEX = /Twitterbot|facebookexternalhit|Facebot|LinkedInBot|TelegramBot|Discordbot|Slackbot|WhatsApp/i;
-const SEARCH_CRAWLER_REGEX = /Googlebot|Google-InspectionTool|GoogleOther|AdsBot-Google|Mediapartners-Google|Storebot-Google|Google-Read-Aloud|APIs-Google|bingbot|BingPreview|adidxbot|MicrosoftPreview|msnbot|msnbot-media|BingLocalSearch|Slurp|DuckDuckBot|Baiduspider|YandexBot|YandexMobileBot|YandexVideo|YandexImages|YandexAccessibilityBot|YandexRenderResourcesBot|YandexWebmaster|Sogou|Exabot|ia_archiver|Applebot|GPTBot|ChatGPT-User|PerplexityBot|ClaudeBot|anthropic-ai|cohere-ai/i;
+const SEARCH_CRAWLER_REGEX = /Googlebot|Google-InspectionTool|GoogleOther|AdsBot-Google|Mediapartners-Google|Storebot-Google|Google-Read-Aloud|APIs-Google|bingbot|BingPreview|adidxbot|MicrosoftPreview|msnbot|msnbot-media|BingLocalSearch|Slurp|DuckDuckBot|Baiduspider|YandexBot|YandexMobileBot|YandexVideo|YandexImages|YandexAccessibilityBot|YandexRenderResourcesBot|YandexWebmaster|Sogou|Exabot|ia_archiver|Applebot|GPTBot|OAI-SearchBot|ChatGPT-User|PerplexityBot|Perplexity-User|ClaudeBot|Claude-SearchBot|Claude-User|anthropic-ai|cohere-ai|MistralAI-User|Meta-ExternalAgent/i;
 const COMMERCIAL_CRAWLER_REGEX = /AhrefsBot|SemrushBot|MJ12bot|DotBot|DataForSeoBot|PetalBot|BLEXBot|ZoominfoBot|MegaIndex|Bytespider|Amazonbot|Barkrowler|MauiBot|SeznamBot|CriteoBot/i;
 const TRACKING_PARAM_REGEX = /^(?:ref|utm_[a-z0-9_]+|fbclid|gclid|dclid|msclkid|_ga|cb)$/i;
-const SSR_CACHE_VERSION = 'v2.8.115';
+const SSR_CACHE_VERSION = 'v2.8.116';
 const ENRICHED_SHARD_SIZE = 10000;
 const ENRICHED_BUCKET_CACHE = new Map();
 let CACHED_DUPLICATE_CANONICAL_MAP = null;
+let CACHED_HUB_GUIDES = null;
 let IN_MEMORY_INDEX_HTML = null;
 
 const EDITION_LOCALIZED_LABELS = {
@@ -230,8 +231,31 @@ function localizeSidebarHtml(html, lang) {
     tag.replace(/\bhref="[^"]*"/i, `href="/${targetLang}/"`)
   );
   if (targetLang === 'en') return updated;
-  return updated.replace(/(<aside class="sidebar"[^>]*>[\s\S]*?<\/aside>)/i, (block) =>
-    block.replace(/href="\/en(\/[^"]*)"/g, `href="/${targetLang}$1"`)
+  return updated
+    .replace(/(<aside class="sidebar"[^>]*>[\s\S]*?<\/aside>)/i, (block) =>
+      block.replace(/href="\/en(\/[^"]*)"/g, `href="/${targetLang}$1"`)
+    )
+    .replace(/(<footer class="site-footer"[^>]*>[\s\S]*?<\/footer>)/i, (block) =>
+      block.replace(/href="\/en(\/[^"]*)"/g, `href="/${targetLang}$1"`)
+    );
+}
+
+function injectSsrBreadcrumbs(html, breadcrumbElements, currentPath, origin) {
+  if (!Array.isArray(breadcrumbElements) || breadcrumbElements.length < 2) return html;
+  const listItems = breadcrumbElements.map((item, idx) => {
+    const isLast = idx === breadcrumbElements.length - 1;
+    const safeName = escapeHtml(item.name || '');
+    if (isLast || !item.item) {
+      return `<li><span aria-current="page">${safeName}</span></li>`;
+    }
+    const rawHref = String(item.item);
+    const relHref = origin && rawHref.startsWith(origin) ? rawHref.slice(origin.length) : rawHref;
+    return `<li><a href="${escapeHtml(relHref)}">${safeName}</a></li>`;
+  }).join('');
+  const navHtml = `<nav class="breadcrumb-nav" id="breadcrumb-nav" aria-label="Breadcrumb" data-ssr-path="${escapeHtml(currentPath || '')}"><ol class="breadcrumb-list">${listItems}</ol></nav>`;
+  return html.replace(
+    /<nav\b[^>]*\bid="breadcrumb-nav"[^>]*>[\s\S]*?<\/nav>/i,
+    () => navHtml
   );
 }
 
@@ -1377,15 +1401,39 @@ const HUB_KEY_ALIASES = {
   'ideapocket': 'idea-pocket'
 };
 
-function getHubGuideHtml(nameParam, activeLang) {
+async function loadHubGuides(env, origin) {
+  if (CACHED_HUB_GUIDES) return CACHED_HUB_GUIDES;
+  if (env?.ASSETS && typeof env.ASSETS.fetch === 'function') {
+    try {
+      const res = await env.ASSETS.fetch(new URL('/assets/seo/hub-guides.json', origin));
+      if (res && res.ok) {
+        const parsed = await res.json();
+        if (parsed && parsed.guides && typeof parsed.guides === 'object' && Object.keys(parsed.guides).length > 0) {
+          CACHED_HUB_GUIDES = {
+            guides: { ...HUB_DESCRIPTIONS, ...parsed.guides },
+            aliases: { ...HUB_KEY_ALIASES, ...(parsed.aliases || {}) }
+          };
+          return CACHED_HUB_GUIDES;
+        }
+      }
+    } catch {
+      // Static mock or cold fallback uses inline HUB_DESCRIPTIONS seamlessly
+    }
+  }
+  return { guides: HUB_DESCRIPTIONS, aliases: HUB_KEY_ALIASES };
+}
+
+function getHubGuideHtml(nameParam, activeLang, hubGuidesBundle = null) {
   if (!nameParam) return '';
+  const guidesMap = hubGuidesBundle?.guides || HUB_DESCRIPTIONS;
+  const aliasesMap = hubGuidesBundle?.aliases || HUB_KEY_ALIASES;
   const rawKey = String(nameParam).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const key = HUB_KEY_ALIASES[rawKey] || rawKey;
-  const guide = HUB_DESCRIPTIONS[key];
+  const key = aliasesMap[rawKey] || rawKey;
+  const guide = guidesMap[key];
   if (!guide) return '';
 
-  const paragraphsHtml = guide.paragraphs.map(p => `<p style="margin: 8px 0; line-height: 1.6; color: #ccc;">${escapeHtml(p)}</p>`).join('');
-  const tagsHtml = guide.relatedTags.map(t => {
+  const paragraphsHtml = (guide.paragraphs || []).map(p => `<p style="margin: 8px 0; line-height: 1.6; color: #ccc;">${escapeHtml(p)}</p>`).join('');
+  const tagsHtml = (guide.relatedTags || []).map(t => {
     const canonicalTag = resolveCategoryAlias(t);
     if (isIndexableTaxonomyTerm('category', canonicalTag, activeLang)) {
       return `<a href="/${activeLang}/category?name=${encodeURIComponent(canonicalTag)}" style="display: inline-block; margin: 3px 6px; padding: 4px 10px; background: #222; color: #e50914; border-radius: 4px; font-size: 0.85rem; text-decoration: none;">${escapeHtml(canonicalTag)}</a>`;
@@ -1757,33 +1805,78 @@ const WATCH_FACTS_I18N = {
   }
 };
 
-function buildWatchFallbackFacts(post, { title, displayCode, baseCode, editionLabel, actorsStr, studioStr, genreList, isoDuration, uiLabels, activeLang = 'en' }) {
+function buildWatchSpecTableHtml(post, { codeOrTitle, effectiveCode, editionLabel, studioStr, actorsArr = [], genreList = [], isoDuration, readableDate, uiLabels, watchLinkLang = 'en' }) {
+  const tFacts = WATCH_FACTS_I18N[watchLinkLang] || WATCH_FACTS_I18N.en;
+  const rows = [];
+  if (effectiveCode) {
+    rows.push(`<tr><th scope="row">${escapeHtml(uiLabels.codeLbl)}</th><td>${escapeHtml(effectiveCode)}</td></tr>`);
+  }
+  if (editionLabel) {
+    rows.push(`<tr><th scope="row">${escapeHtml(tFacts.editionLbl)}</th><td>${escapeHtml(editionLabel)}</td></tr>`);
+  }
+  if (studioStr) {
+    const studioHrefName = resolveStudioAlias(studioStr) || studioStr;
+    const studioCell = isIndexableTaxonomyTerm('studio', studioHrefName, watchLinkLang)
+      ? `<a href="/${watchLinkLang}/studio?name=${encodeURIComponent(studioHrefName)}">${escapeHtml(studioStr)}</a>`
+      : escapeHtml(studioStr);
+    rows.push(`<tr><th scope="row">${escapeHtml(uiLabels.studioLbl)}</th><td>${studioCell}</td></tr>`);
+  }
+  if (actorsArr.length > 0) {
+    const actorsCell = actorsArr.slice(0, 8).map(aName => (
+      isIndexableTaxonomyTerm('actor', aName, watchLinkLang)
+        ? `<a href="/${watchLinkLang}/actor?name=${encodeURIComponent(aName)}">${escapeHtml(aName)}</a>`
+        : escapeHtml(aName)
+    )).join(', ');
+    rows.push(`<tr><th scope="row">${escapeHtml(uiLabels.actressesLbl)}</th><td>${actorsCell}</td></tr>`);
+  }
+  if (genreList.length > 0) {
+    const catsCell = genreList.slice(0, 8).map(cName => (
+      isIndexableTaxonomyTerm('category', cName, watchLinkLang)
+        ? `<a href="/${watchLinkLang}/category?name=${encodeURIComponent(cName)}">${escapeHtml(cName)}</a>`
+        : escapeHtml(cName)
+    )).join(', ');
+    rows.push(`<tr><th scope="row">${escapeHtml(uiLabels.categoriesLbl)}</th><td>${catsCell}</td></tr>`);
+  }
+  if (isoDuration && post?.duration) {
+    rows.push(`<tr><th scope="row">${escapeHtml(uiLabels.durationLbl)}</th><td>${escapeHtml(String(post.duration))}</td></tr>`);
+  }
+  if (readableDate) {
+    rows.push(`<tr><th scope="row">${escapeHtml(uiLabels.dateLbl)}</th><td>${escapeHtml(readableDate)}</td></tr>`);
+  }
+  if (rows.length === 0) return '';
+  return `
+    <div class="seo-table-wrap">
+      <table class="seo-spec-table">
+        <caption>${escapeHtml(codeOrTitle)} Specifications &amp; Cast</caption>
+        <thead>
+          <tr><th scope="col">Attribute</th><th scope="col">Details</th></tr>
+        </thead>
+        <tbody>${rows.join('')}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function buildWatchFallbackFacts(post, { title, displayCode, baseCode, editionLabel, actorsStr, studioStr, genreList, isoDuration, uiLabels, activeLang = 'en', watchLinkLang = 'en' }) {
   const tFacts = WATCH_FACTS_I18N[activeLang] || WATCH_FACTS_I18N.en;
   const codeOrTitle = baseCode || displayCode || truncateChars(title, 60);
   const effectiveCode = baseCode || post?.code || '';
-  const specRows = [];
-  if (effectiveCode) {
-    specRows.push(`<dt style="font-weight: 600; color: #fff; margin-top: 6px;">${escapeHtml(uiLabels.codeLbl)}</dt><dd style="margin: 2px 0 6px 12px; color: #ccc;">${escapeHtml(effectiveCode)}</dd>`);
-  }
-  if (editionLabel) {
-    specRows.push(`<dt style="font-weight: 600; color: #fff; margin-top: 6px;">${escapeHtml(tFacts.editionLbl)}</dt><dd style="margin: 2px 0 6px 12px; color: #ccc;">${escapeHtml(editionLabel)}</dd>`);
-  }
-  if (studioStr) {
-    specRows.push(`<dt style="font-weight: 600; color: #fff; margin-top: 6px;">${escapeHtml(uiLabels.studioLbl)}</dt><dd style="margin: 2px 0 6px 12px; color: #ccc;">${escapeHtml(studioStr)}</dd>`);
-  }
-  if (actorsStr) {
-    specRows.push(`<dt style="font-weight: 600; color: #fff; margin-top: 6px;">${escapeHtml(uiLabels.actressesLbl)}</dt><dd style="margin: 2px 0 6px 12px; color: #ccc;">${escapeHtml(actorsStr)}</dd>`);
-  }
-  if (genreList.length > 0) {
-    specRows.push(`<dt style="font-weight: 600; color: #fff; margin-top: 6px;">${escapeHtml(uiLabels.categoriesLbl)}</dt><dd style="margin: 2px 0 6px 12px; color: #ccc;">${escapeHtml(genreList.join(', '))}</dd>`);
-  }
-  if (isoDuration && post?.duration) {
-    specRows.push(`<dt style="font-weight: 600; color: #fff; margin-top: 6px;">${escapeHtml(uiLabels.durationLbl)}</dt><dd style="margin: 2px 0 6px 12px; color: #ccc;">${escapeHtml(String(post.duration))}</dd>`);
-  }
   const readableDate = formatReadableReleaseDate(post?.date);
-  if (readableDate) {
-    specRows.push(`<dt style="font-weight: 600; color: #fff; margin-top: 6px;">${escapeHtml(uiLabels.dateLbl)}</dt><dd style="margin: 2px 0 6px 12px; color: #ccc;">${escapeHtml(readableDate)}</dd>`);
-  }
+  const actorsArr = Array.isArray(post?.actors)
+    ? post.actors.map(a => decodeBasicEntities(typeof a === 'string' ? a : (a?.name || ''))).filter(Boolean)
+    : [];
+  const specTableHtml = buildWatchSpecTableHtml(post, {
+    codeOrTitle,
+    effectiveCode,
+    editionLabel,
+    studioStr,
+    actorsArr,
+    genreList,
+    isoDuration,
+    readableDate,
+    uiLabels,
+    watchLinkLang
+  });
 
   const summaryParts = [tFacts.intro(codeOrTitle, editionLabel)];
   if (studioStr) summaryParts.push(tFacts.studioCredit(studioStr));
@@ -1822,10 +1915,10 @@ function buildWatchFallbackFacts(post, { title, displayCode, baseCode, editionLa
 
   const html = `
     <section class="video-release-details" style="margin: 20px 0; padding: 18px; background: rgba(255, 255, 255, 0.03); border-radius: 6px;">
-      <h2 style="font-size: 1.15rem; color: #fff;">${escapeHtml(uiLabels.detailsHeading)}</h2>
+      <h2 style="font-size: 1.15rem; color: #fff;">${escapeHtml(uiLabels.detailsHeading)}: ${escapeHtml(codeOrTitle)}</h2>
       <p style="line-height: 1.6; color: #ddd;">${escapeHtml(summaryParts.join(' '))}</p>
-      ${specRows.length > 0 ? `<dl style="margin-top: 12px;">${specRows.join('')}</dl>` : ''}
-      <h3 style="font-size: 1rem; color: #fff; margin-top: 14px;">${escapeHtml(uiLabels.faqHeading)}</h3>
+      ${specTableHtml}
+      <h2 style="font-size: 1.05rem; color: #fff; margin-top: 14px;">${escapeHtml(uiLabels.faqHeading)}</h2>
       <dl>${faqHtml}</dl>
     </section>
   `;
@@ -1941,17 +2034,21 @@ function buildTaxonomyOverviewHtml({ type, nameParam, activeLang, wpTotal, posts
 
   const seenCats = new Map();
   const seenStudios = new Map();
+  const seenActors = new Map();
   const releaseCodes = [];
+  let latestDate = '';
 
   for (const p of posts) {
-    if (p.code && releaseCodes.length < 4 && !releaseCodes.includes(p.code)) {
+    if (p.code && releaseCodes.length < 5 && !releaseCodes.includes(p.code)) {
       releaseCodes.push(p.code);
     }
+    const pDate = formatReadableReleaseDate(p.date);
+    if (pDate && (!latestDate || pDate > latestDate)) latestDate = pDate;
     if (Array.isArray(p.categories)) {
       for (const c of p.categories) {
         const raw = decodeBasicEntities(typeof c === 'string' ? c : (c?.name || ''));
         const resolved = resolveCategoryAlias(raw);
-        if (resolved && !NOISE_CATEGORIES.has(resolved.toLowerCase()) && !seenCats.has(resolved.toLowerCase()) && seenCats.size < 6) {
+        if (resolved && resolved.toLowerCase() !== cleanName.toLowerCase() && !NOISE_CATEGORIES.has(resolved.toLowerCase()) && !seenCats.has(resolved.toLowerCase()) && seenCats.size < 6) {
           seenCats.set(resolved.toLowerCase(), resolved);
         }
       }
@@ -1959,40 +2056,298 @@ function buildTaxonomyOverviewHtml({ type, nameParam, activeLang, wpTotal, posts
     if (p.studio) {
       const rawS = decodeBasicEntities(typeof p.studio === 'string' ? p.studio : (p.studio?.name || ''));
       const resolvedS = resolveStudioAlias(rawS);
-      if (resolvedS && !seenStudios.has(resolvedS.toLowerCase()) && seenStudios.size < 4) {
+      if (resolvedS && resolvedS !== 'Other' && resolvedS.toLowerCase() !== cleanName.toLowerCase() && !seenStudios.has(resolvedS.toLowerCase()) && seenStudios.size < 5) {
         seenStudios.set(resolvedS.toLowerCase(), resolvedS);
+      }
+    }
+    if (Array.isArray(p.actors)) {
+      for (const a of p.actors) {
+        const aName = decodeBasicEntities(typeof a === 'string' ? a : (a?.name || ''));
+        if (aName && aName.toLowerCase() !== cleanName.toLowerCase() && !seenActors.has(aName.toLowerCase()) && isIndexableTaxonomyTerm('actor', aName, activeLang) && seenActors.size < 8) {
+          seenActors.set(aName.toLowerCase(), aName);
+        }
       }
     }
   }
 
-  const genrePills = [...seenCats.values()].map(cat => (
+  const genreLinks = [...seenCats.values()].map(cat => (
     isIndexableTaxonomyTerm('category', cat, activeLang)
-      ? `<a href="/${activeLang}/category?name=${encodeURIComponent(cat)}" style="color: #e50914;">${escapeHtml(cat)}</a>`
-      : `<span style="color: #ccc;">${escapeHtml(cat)}</span>`
+      ? `<a href="/${activeLang}/category?name=${encodeURIComponent(cat)}">${escapeHtml(cat)}</a>`
+      : `<span>${escapeHtml(cat)}</span>`
   )).join(', ');
 
   const studioLinks = [...seenStudios.values()].map(st => (
     isIndexableTaxonomyTerm('studio', st, activeLang)
-      ? `<a href="/${activeLang}/studio?name=${encodeURIComponent(st)}" style="color: #e50914;">${escapeHtml(st)}</a>`
-      : `<span style="color: #ccc;">${escapeHtml(st)}</span>`
+      ? `<a href="/${activeLang}/studio?name=${encodeURIComponent(st)}">${escapeHtml(st)}</a>`
+      : `<span>${escapeHtml(st)}</span>`
   )).join(', ');
 
-  const rows = [
-    nativeName ? `<li><strong>${escapeHtml(labels.nativeNameLbl)}</strong> ${escapeHtml(nativeName)}</li>` : '',
-    `<li><strong>${escapeHtml(labels.totalVideosLbl)}</strong> ${escapeHtml(String(totalCount))}</li>`,
-    releaseCodes.length > 0 ? `<li><strong>${escapeHtml(labels.releaseCodesLbl)}</strong> ${escapeHtml(releaseCodes.join(', '))}</li>` : '',
-    genrePills ? `<li><strong>${escapeHtml(labels.genresLbl)}</strong> ${genrePills}</li>` : '',
-    studioLinks ? `<li><strong>${escapeHtml(labels.studioLbl)}</strong> ${studioLinks}</li>` : ''
+  const actorLinks = [...seenActors.values()].map(act => (
+    `<a href="/${activeLang}/actor?name=${encodeURIComponent(act)}">${escapeHtml(act)}</a>`
+  )).join(', ');
+
+  const siblingStudios = type === 'studio'
+    ? ACTIVE_POPULAR_STUDIOS.filter(s => s.toLowerCase() !== cleanName.toLowerCase()).slice(0, 6)
+        .map(s => `<a href="/${activeLang}/studio?name=${encodeURIComponent(s)}">${escapeHtml(s)}</a>`).join(', ')
+    : '';
+
+  const leadParts = [
+    `${cleanName}${nativeName ? ` (${nativeName})` : ''} has ${totalCount} indexed HD JAV titles available to stream free on MISSAV-J.`
+  ];
+  if (releaseCodes.length > 0) {
+    leadParts.push(`Recent verified release codes include ${releaseCodes.slice(0, 3).join(', ')}${latestDate ? ` (updated ${latestDate})` : ''}.`);
+  }
+  if (seenStudios.size > 0 && type !== 'studio') {
+    leadParts.push(`Featured studios include ${[...seenStudios.values()].slice(0, 3).join(', ')}.`);
+  } else if (seenActors.size > 0 && type !== 'actor') {
+    leadParts.push(`Featured performers include ${[...seenActors.values()].slice(0, 3).join(', ')}.`);
+  }
+
+  const tableRows = [
+    nativeName ? `<tr><th scope="row">${escapeHtml(labels.nativeNameLbl)}</th><td>${escapeHtml(nativeName)}</td></tr>` : '',
+    `<tr><th scope="row">${escapeHtml(labels.totalVideosLbl)}</th><td>${escapeHtml(String(totalCount))} HD releases</td></tr>`,
+    latestDate ? `<tr><th scope="row">Latest Catalog Update</th><td>${escapeHtml(latestDate)}</td></tr>` : '',
+    releaseCodes.length > 0 ? `<tr><th scope="row">${escapeHtml(labels.releaseCodesLbl)}</th><td>${escapeHtml(releaseCodes.join(', '))}</td></tr>` : '',
+    genreLinks ? `<tr><th scope="row">${escapeHtml(labels.genresLbl)}</th><td>${genreLinks}</td></tr>` : '',
+    studioLinks ? `<tr><th scope="row">${escapeHtml(labels.studioLbl)}</th><td>${studioLinks}</td></tr>` : '',
+    actorLinks ? `<tr><th scope="row">${type === 'actor' ? 'Co-Starring Actresses' : 'Featured Actresses'}</th><td>${actorLinks}</td></tr>` : ''
   ].filter(Boolean).join('');
+
+  const lateralBlocks = [];
+  if (actorLinks) {
+    lateralBlocks.push(`<p style="margin: 4px 0;"><strong>${type === 'actor' ? 'Frequent Co-Stars:' : 'Top Featured Actresses:'}</strong> ${actorLinks}</p>`);
+  }
+  if (studioLinks) {
+    lateralBlocks.push(`<p style="margin: 4px 0;"><strong>Related Studios:</strong> ${studioLinks}</p>`);
+  }
+  if (siblingStudios) {
+    lateralBlocks.push(`<p style="margin: 4px 0;"><strong>Explore Official Studios:</strong> ${siblingStudios}</p>`);
+  }
+  if (genreLinks) {
+    lateralBlocks.push(`<p style="margin: 4px 0;"><strong>Related Categories:</strong> ${genreLinks}</p>`);
+  }
+
+  const faqQ1 = type === 'actor'
+    ? `How many ${cleanName} JAV videos are available on MISSAV-J?`
+    : type === 'studio'
+      ? `How many official ${cleanName} studio releases are cataloged on MISSAV-J?`
+      : `How many ${cleanName} JAV videos are indexed on MISSAV-J?`;
+  const faqA1 = `MISSAV-J currently indexes ${totalCount} HD titles for ${cleanName}${releaseCodes.length > 0 ? `, including recent codes ${releaseCodes.slice(0, 3).join(', ')}` : ''}${latestDate ? ` (latest update ${latestDate})` : ''}.`;
+
+  const faqQ2 = type === 'actor'
+    ? `Which studios and genres feature ${cleanName}?`
+    : type === 'studio'
+      ? `Which actresses and genres lead the ${cleanName} catalog?`
+      : `Which studios and stars appear most in ${cleanName} releases?`;
+  const faqA2Parts = [];
+  if (seenStudios.size > 0) faqA2Parts.push(`studios such as ${[...seenStudios.values()].slice(0, 4).join(', ')}`);
+  if (seenActors.size > 0) faqA2Parts.push(`actresses including ${[...seenActors.values()].slice(0, 4).join(', ')}`);
+  if (seenCats.size > 0) faqA2Parts.push(`related genres like ${[...seenCats.values()].slice(0, 4).join(', ')}`);
+  const faqA2 = faqA2Parts.length > 0
+    ? `${cleanName} titles on MISSAV-J span ${faqA2Parts.join('; ')} with free HD streaming.`
+    : `${cleanName} titles on MISSAV-J include full release code metadata and free HD streaming updated daily.`;
 
   return `
     <section class="taxonomy-profile-summary" style="margin: 16px 0; padding: 16px; background: rgba(255, 255, 255, 0.03); border-radius: 6px; font-size: 0.95rem; line-height: 1.6;">
       <h2 style="font-size: 1.1rem; margin-top: 0; color: #fff;">${escapeHtml(labels.catalogOverviewHeading)}: ${escapeHtml(cleanName)}</h2>
-      <ul style="margin: 8px 0 0; padding-left: 18px; color: #ddd;">
-        ${rows}
-      </ul>
+      <p style="margin: 8px 0 12px; color: #ddd;">${escapeHtml(leadParts.join(' '))}</p>
+      <div class="seo-table-wrap">
+        <table class="seo-spec-table">
+          <caption>${escapeHtml(cleanName)} Catalog Summary</caption>
+          <thead>
+            <tr><th scope="col">Metric</th><th scope="col">Catalog Data</th></tr>
+          </thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </div>
+      ${lateralBlocks.length > 0 ? `<div class="taxonomy-lateral-links">${lateralBlocks.join('')}</div>` : ''}
+      <h2 style="font-size: 1.02rem; margin: 14px 0 4px; color: #fff;">${escapeHtml(faqQ1)}</h2>
+      <p style="margin: 0 0 10px; color: #ccc;">${escapeHtml(faqA1)}</p>
+      <h2 style="font-size: 1.02rem; margin: 10px 0 4px; color: #fff;">${escapeHtml(faqQ2)}</h2>
+      <p style="margin: 0; color: #ccc;">${escapeHtml(faqA2)}</p>
     </section>
   `;
+}
+
+const STUDIO_TABLE_META = {
+  'S1': { codes: 'SSIS, SONE, SNIS', focus: 'Flagship 4K exclusives & superstar idols' },
+  'Madonna': { codes: 'JUQ, JUY, JUL, ROE', focus: 'Married woman & mature dramatic cinema' },
+  "Moody's": { codes: 'MIDV, MIDE, MIRD', focus: 'Blockbuster debuts, VR & variety epics' },
+  'SOD': { codes: 'STARS, SDAB, SDDE', focus: 'Creative concepts & documentary realism' },
+  'Attackers': { codes: 'ADN, ATID, RBD', focus: 'Suspenseful narrative drama & NTR arcs' },
+  'IdeaPocket': { codes: 'IPZZ, IPX, IPZ', focus: 'Glamour aesthetics & exclusive starlets' },
+  'Fitch': { codes: 'JUFE, JUFQ, JUX', focus: 'Voluptuous models & vibrant studio styling' },
+  'FALENO': { codes: 'FSDSS, FNS, FLNS', focus: 'Digital-first 4K mastering & rising stars' },
+  'Premium': { codes: 'PRED, PGD, PBD', focus: 'Urban elegance & stylish romance cinema' },
+  'kawaii': { codes: 'CAWD, KAVR, KAWD', focus: 'Idol debuts, petite cast & bright aesthetics' },
+  'Wanz Factory': { codes: 'WAAA, WANZ', focus: 'High-energy ensembles & anthology hits' },
+  'E-BODY': { codes: 'EBWH, EBOD, EYAN', focus: 'High-gloss glamour & physique showcases' },
+  'PRESTIGE': { codes: 'ABF, ABW, ABP', focus: 'Tokyo urban design & star discovery labels' },
+  'FALENO TUBE': { codes: 'FPRE, FLAV, FTHT', focus: 'Digital specials & curated FALENO spin-offs' }
+};
+
+function buildCoreHubOverviewHtml({ type, activeLang, wpTotal, posts = [] }) {
+  const lang = activeLang || 'en';
+  if (type === 'trending' && posts.length > 0) {
+    const rows = posts.slice(0, 10).map((p, idx) => {
+      const code = escapeHtml(p.code || `#${p.id}`);
+      const studio = resolveStudioAlias(decodeBasicEntities(typeof p.studio === 'string' ? p.studio : (p.studio?.name || ''))) || 'Studio';
+      const studioCell = isIndexableTaxonomyTerm('studio', studio, lang)
+        ? `<a href="/${lang}/studio?name=${encodeURIComponent(studio)}">${escapeHtml(studio)}</a>`
+        : escapeHtml(studio);
+      const views = Number(p.views || 0).toLocaleString('en-US');
+      const vUrl = `/${lang}${canonicalWatchPath(p, p.id)}`;
+      return `<tr><th scope="row">#${idx + 1}</th><td><a href="${escapeHtml(vUrl)}">${code}</a></td><td>${studioCell}</td><td>${escapeHtml(views)}</td></tr>`;
+    }).join('');
+    return `
+      <section class="hub-seo-overview" style="margin: 18px 0; padding: 16px; background: rgba(255,255,255,0.03); border-radius: 6px;">
+        <h2>What Are the Top Trending JAV Videos Today?</h2>
+        <p style="color:#ddd; line-height:1.6;">MISSAV-J ranks trending Japanese adult videos in real time by verified viewer demand across 120,000+ HD titles. The chart below highlights today's top 10 most-watched release codes with direct studio links and instant streaming.</p>
+        <div class="seo-table-wrap">
+          <table class="seo-spec-table">
+            <caption>Top 10 Trending JAV Releases on MISSAV-J</caption>
+            <thead><tr><th scope="col">Rank</th><th scope="col">Release Code</th><th scope="col">Studio</th><th scope="col">Views</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        <h2>How Often Does the Trending JAV Chart Update?</h2>
+        <p style="color:#ccc;">Trending rankings refresh continuously as new daily releases from S1, Madonna, Moody's, IdeaPocket, and PRESTIGE accumulate views across English Subtitle, 4K, and Uncensored editions.</p>
+      </section>
+    `;
+  }
+
+  if (type === 'recent' && posts.length > 0) {
+    const rows = posts.slice(0, 10).map((p) => {
+      const code = escapeHtml(p.code || `#${p.id}`);
+      const studio = resolveStudioAlias(decodeBasicEntities(typeof p.studio === 'string' ? p.studio : (p.studio?.name || ''))) || 'Studio';
+      const studioCell = isIndexableTaxonomyTerm('studio', studio, lang)
+        ? `<a href="/${lang}/studio?name=${encodeURIComponent(studio)}">${escapeHtml(studio)}</a>`
+        : escapeHtml(studio);
+      const actors = Array.isArray(p.actors) ? p.actors.map(a => decodeBasicEntities(typeof a === 'string' ? a : a?.name || '')).filter(Boolean).slice(0, 2).join(', ') : 'Featured Cast';
+      const dateStr = formatReadableReleaseDate(p.date) || 'Today';
+      const vUrl = `/${lang}${canonicalWatchPath(p, p.id)}`;
+      return `<tr><th scope="row"><a href="${escapeHtml(vUrl)}">${code}</a></th><td>${studioCell}</td><td>${escapeHtml(actors || 'Featured Cast')}</td><td>${escapeHtml(dateStr)}</td></tr>`;
+    }).join('');
+    return `
+      <section class="hub-seo-overview" style="margin: 18px 0; padding: 16px; background: rgba(255,255,255,0.03); border-radius: 6px;">
+        <h2>What New JAV Releases Were Added Today?</h2>
+        <p style="color:#ddd; line-height:1.6;">The MISSAV-J New Releases feed tracks the newest verified JAV release codes added daily from Japan's leading studios. Browse the latest 10 additions below with release dates, cast credits, and direct watch pages.</p>
+        <div class="seo-table-wrap">
+          <table class="seo-spec-table">
+            <caption>Latest Daily JAV Releases on MISSAV-J</caption>
+            <thead><tr><th scope="col">Release Code</th><th scope="col">Studio</th><th scope="col">Cast</th><th scope="col">Date</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        <h2>Are New Releases Available with English Subtitles and 4K?</h2>
+        <p style="color:#ccc;">Yes — newly indexed titles are automatically labeled by edition (<a href="/${lang}/category?name=English%20Subtitle">English Subtitle</a>, <a href="/${lang}/category?name=Uncensored%20leak">Uncensored leak</a>, and <a href="/${lang}/category?name=4K">4K</a>) alongside standard HD releases.</p>
+      </section>
+    `;
+  }
+
+  if (type === 'studios') {
+    const rows = ACTIVE_POPULAR_STUDIOS.map(st => {
+      const info = STUDIO_TABLE_META[st] || { codes: 'Official Prefix', focus: 'Curated HD JAV releases' };
+      return `<tr><th scope="row"><a href="/${lang}/studio?name=${encodeURIComponent(st)}">${escapeHtml(st)}</a></th><td>${escapeHtml(info.codes)}</td><td>${escapeHtml(info.focus)}</td></tr>`;
+    }).join('');
+    return `
+      <section class="hub-seo-overview" style="margin: 18px 0; padding: 16px; background: rgba(255,255,255,0.03); border-radius: 6px;">
+        <h2>Which Official JAV Studios Are Indexed on MISSAV-J?</h2>
+        <p style="color:#ddd; line-height:1.6;">MISSAV-J maintains verified catalogs for all 14 flagship Japanese adult video studios, organized by canonical release code prefixes, contract actress rosters, and daily HD additions.</p>
+        <div class="seo-table-wrap">
+          <table class="seo-spec-table">
+            <caption>14 Official JAV Studios &amp; Release Code Prefixes</caption>
+            <thead><tr><th scope="col">Official Studio</th><th scope="col">Signature Code Prefixes</th><th scope="col">Editorial Focus</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        <h2>How Do JAV Release Code Prefixes Identify Each Studio?</h2>
+        <p style="color:#ccc;">Every major Tokyo label assigns dedicated alphanumeric prefixes (for example SSIS/SONE for S1, JUQ/JUL for Madonna, and MIDV for Moody's), allowing instant studio lookup and verified filmography browsing.</p>
+      </section>
+    `;
+  }
+
+  if (type === 'categories') {
+    const featuredCats = [
+      { name: 'Uncensored', focus: 'Mosaic-free master streams & independent archives' },
+      { name: 'Uncensored leak', focus: 'Unedited leaked studio master editions' },
+      { name: 'English Subtitle', focus: 'Translated narrative dialogue for global viewers' },
+      { name: '4K', focus: 'Native ultra-high-definition 2160p studio releases' },
+      { name: 'Married Woman', focus: 'Domestic drama led by Madonna & Attackers' },
+      { name: 'Mature Woman', focus: 'Acclaimed veteran actresses & dramatic arcs' },
+      { name: 'Big Breasts', focus: 'Glamour catalogs from E-BODY, Fitch & S1' },
+      { name: 'Vr', focus: 'Immersive 180-degree stereoscopic first-person titles' },
+      { name: 'Debut', focus: 'Monthly rookie exclusive studio showcases' },
+      { name: 'Cosplay', focus: 'Costume, uniform, maid & themed role-play releases' }
+    ];
+    const rows = featuredCats.map(c => (
+      `<tr><th scope="row"><a href="/${lang}/category?name=${encodeURIComponent(c.name)}">${escapeHtml(c.name)}</a></th><td>${escapeHtml(c.focus)}</td></tr>`
+    )).join('');
+    return `
+      <section class="hub-seo-overview" style="margin: 18px 0; padding: 16px; background: rgba(255,255,255,0.03); border-radius: 6px;">
+        <h2>What JAV Categories and Editions Can You Browse?</h2>
+        <p style="color:#ddd; line-height:1.6;">Explore 390+ curated JAV genres, resolutions, and language editions on MISSAV-J. Every indexable category requires verified catalog depth so viewers avoid empty or duplicate tag pages.</p>
+        <div class="seo-table-wrap">
+          <table class="seo-spec-table">
+            <caption>Top JAV Genres &amp; Streaming Editions</caption>
+            <thead><tr><th scope="col">Category Hub</th><th scope="col">Catalog Highlights</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        <h2>How Are Categories Filtered for Quality?</h2>
+        <p style="color:#ccc;">MISSAV-J merges duplicate genre aliases into canonical hubs and cross-links every category directly with matching official studios and verified actress directories.</p>
+      </section>
+    `;
+  }
+
+  if (type === 'actors' || type === 'popular-actors') {
+    const featured = ['Yua Mikami', 'Saika Kawakita', 'Eimi Fukada', 'Kana Momonogi', 'Remu Suzumori', 'Ichika Matsumoto', 'Tsumugi Akari', 'Yui Hatano', 'Tsukasa Aoi', 'Karen Kaede'];
+    const rows = featured.map(name => {
+      const kanji = getCuratedActorNativeName(name) || '—';
+      return `<tr><th scope="row"><a href="/${lang}/actor?name=${encodeURIComponent(name)}">${escapeHtml(name)}</a></th><td>${escapeHtml(kanji)}</td><td><a href="/${lang}/actor?name=${encodeURIComponent(name)}">Full HD Filmography</a></td></tr>`;
+    }).join('');
+    return `
+      <section class="hub-seo-overview" style="margin: 18px 0; padding: 16px; background: rgba(255,255,255,0.03); border-radius: 6px;">
+        <h2>Who Are the Most Searched JAV Actresses on MISSAV-J?</h2>
+        <p style="color:#ddd; line-height:1.6;">Browse 1,800+ curated JAV actresses alphabetically or explore our top-ranked Japanese performers below, complete with native Kanji names, verified studio credits, and full HD release code filmographies.</p>
+        <div class="seo-table-wrap">
+          <table class="seo-spec-table">
+            <caption>Featured JAV Actresses &amp; Native Kanji Directory</caption>
+            <thead><tr><th scope="col">Actress Name</th><th scope="col">Japanese Name (Kanji)</th><th scope="col">Catalog</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        <h2>How Are Actress Filmographies Organized?</h2>
+        <p style="color:#ccc;">Each verified actress profile aggregates her official studio releases, co-starring cast links, genre tags, and daily HD additions under a single clean canonical URL.</p>
+      </section>
+    `;
+  }
+
+  if (type === 'home') {
+    return `
+      <section class="hub-seo-overview" style="margin: 18px 0; padding: 16px; background: rgba(255,255,255,0.03); border-radius: 6px;">
+        <h2>What Makes the MISSAV-J Catalog Different?</h2>
+        <p style="color:#ddd; line-height:1.6;">MISSAV-J indexes over ${escapeHtml(String(wpTotal || '120,000'))}+ free HD JAV videos updated daily across 14 official studios, 390+ curated genres, and 1,800+ verified actress filmographies with zero registration required.</p>
+        <div class="seo-table-wrap">
+          <table class="seo-spec-table">
+            <caption>MISSAV-J Directory Overview</caption>
+            <thead><tr><th scope="col">Directory Section</th><th scope="col">Coverage</th><th scope="col">Direct Link</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Trending Charts</th><td>Most-watched HD releases updated live</td><td><a href="/${lang}/trending">Trending Today</a></td></tr>
+              <tr><th scope="row">Daily New Releases</th><td>Latest verified JAV release codes added daily</td><td><a href="/${lang}/recent">New Releases</a></td></tr>
+              <tr><th scope="row">Official Studios</th><td>14 major Tokyo labels (S1, Madonna, Moody's, SOD, IdeaPocket, PRESTIGE)</td><td><a href="/${lang}/studios">Studios Directory</a></td></tr>
+              <tr><th scope="row">Actresses A–Z</th><td>1,800+ verified performers with Japanese Kanji &amp; full filmographies</td><td><a href="/${lang}/actors">Actresses Directory</a></td></tr>
+              <tr><th scope="row">Genres &amp; Editions</th><td>390+ categories including English Subtitle, Uncensored Leak, 4K &amp; VR</td><td><a href="/${lang}/categories">Categories Directory</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h2>How Can You Search by JAV Release Code or Actress?</h2>
+        <p style="color:#ccc;">Use the top search bar or browse directly by <a href="/${lang}/studios">Studio</a>, <a href="/${lang}/actors">Actress</a>, or <a href="/${lang}/categories">Category</a> to locate any official release code in seconds.</p>
+      </section>
+    `;
+  }
+
+  return '';
 }
 
 const DESC_TEMPLATES = {
@@ -2117,17 +2472,17 @@ const DESC_TEMPLATES = {
 
 const SEO_I18N = {
   en: {
-    home: { t: "MISSAV-J | Watch Free HD JAV Online — 120,000+ Videos Daily", d: "Stream 120,000+ HD JAV videos free on MISSAV-J with daily updates, English subtitles, Uncensored Leak releases, top actresses, and studio catalogs." },
-    actor: { t: "%s JAV Videos & Filmography | MISSAV-J", d: "Watch HD JAV videos starring %s free online on MISSAV-J. Browse verified release codes, full filmography, studios, and daily HD updates." },
-    category: { t: "Watch %s JAV Videos Free HD | MISSAV-J", d: "Stream the latest %s JAV videos in HD online free on MISSAV-J. Explore curated release codes, top actresses, English subtitles, and daily updates." },
+    home: { t: "MISSAV-J — Free HD JAV Streaming, 120,000+ Videos Daily", d: "Stream 120,000+ HD JAV videos free on MISSAV-J with daily updates, English subtitles, Uncensored Leak releases, top actresses, and studio catalogs." },
+    actor: { t: "%s JAV Filmography & Full Codes HD | MISSAV-J", d: "Watch HD JAV videos starring %s free online on MISSAV-J. Browse verified release codes, full filmography, studios, and daily HD updates." },
+    category: { t: "%s JAV Videos — Free HD Streaming | MISSAV-J", d: "Stream the latest %s JAV videos in HD online free on MISSAV-J. Explore curated release codes, top actresses, English subtitles, and daily updates." },
     tag: { t: "#%s Tagged JAV Videos Free HD | MISSAV-J", d: "Browse HD JAV videos tagged \"%s\" on MISSAV-J with verified release codes, cast credits, studio listings, and fast free daily catalog updates." },
-    studio: { t: "%s Studio JAV Videos Free HD | MISSAV-J", d: "Explore official %s studio JAV releases on MISSAV-J. Stream verified %s codes free in HD with actress credits and daily catalog updates." },
-    trending: { t: "Trending JAV Videos — Most Watched HD | MISSAV-J", d: "Watch the most popular and most viewed HD JAV videos trending today on MISSAV-J, ranked by real viewer interest with English subtitles and daily updates." },
-    recent: { t: "New JAV Releases Today — Daily HD Updates | MISSAV-J", d: "Watch today's newest JAV release codes added daily on MISSAV-J with instant HD streaming, English subtitles, Uncensored Leak editions, and full cast info." },
-    actors: { t: "JAV Actresses Directory (2,400+ Stars) | MISSAV-J", d: "Browse 2,400+ JAV actresses alphabetically on MISSAV-J with verified filmography links, Japanese names, studio credits, and free HD streaming catalogs." },
-    popular_actors: { t: "Most Popular JAV Actresses & Top Ranked Stars | MISSAV-J", d: "Discover the most popular and top-ranked Japanese AV actresses on MISSAV-J featuring curated HD filmographies, studio hits, and trending daily releases." },
-    categories: { t: "JAV Genres & Categories Directory | MISSAV-J", d: "Explore 390+ curated JAV genres and categories on MISSAV-J including Uncensored Leak, English Subtitles, 4K HD, Cosplay, Mature, and studio collections." },
-    studios: { t: "Top JAV Studios & Labels Catalog | MISSAV-J", d: "Browse official JAV studios and labels on MISSAV-J including S1, Madonna, Moody's, SOD, IdeaPocket, Attackers, PRESTIGE, and FALENO with daily HD updates." },
+    studio: { t: "%s JAV Catalog — Official Studio Codes HD | MISSAV-J", d: "Explore official %s studio JAV releases on MISSAV-J. Stream verified %s codes free in HD with actress credits and daily catalog updates." },
+    trending: { t: "Trending JAV Videos Today — Top Watched HD | MISSAV-J", d: "Watch the most popular and most viewed HD JAV videos trending today on MISSAV-J, ranked by real viewer interest with English subtitles and daily updates." },
+    recent: { t: "New JAV Releases Today — Latest HD Codes | MISSAV-J", d: "Watch today's newest JAV release codes added daily on MISSAV-J with instant HD streaming, English subtitles, Uncensored Leak editions, and full cast info." },
+    actors: { t: "JAV Actresses A–Z Directory — 1,800+ Stars | MISSAV-J", d: "Browse 1,800+ curated JAV actresses alphabetically on MISSAV-J with verified filmography links, Japanese names, studio credits, and free HD streaming catalogs." },
+    popular_actors: { t: "Top Popular JAV Actresses Ranked (HD) | MISSAV-J", d: "Discover the most popular and top-ranked Japanese AV actresses on MISSAV-J featuring curated HD filmographies, studio hits, and trending daily releases." },
+    categories: { t: "JAV Categories & Genres — 390+ HD Topics | MISSAV-J", d: "Explore 390+ curated JAV genres and categories on MISSAV-J including Uncensored Leak, English Subtitles, 4K HD, Cosplay, Mature, and studio collections." },
+    studios: { t: "JAV Studios Directory — 14 Official Labels | MISSAV-J", d: "Browse 14 official JAV studios and labels on MISSAV-J including S1, Madonna, Moody's, SOD, IdeaPocket, Attackers, PRESTIGE, and FALENO with daily HD updates." },
     search: { t: "Search Results | MISSAV-J", d: "Search 120,000+ free HD JAV videos on MISSAV-J by release code, actress name, genre, or official studio label with instant catalog filtering and results." },
     history: { t: "Session History | MISSAV-J", d: "Review your recently watched JAV videos and local session history on MISSAV-J to quickly resume playback across your favorite HD releases anytime." },
     watch_later: { t: "Watch Later | MISSAV-J", d: "Access your personal Watch Later playlist of saved HD JAV videos on MISSAV-J, stored privately in your browser for quick one-click replay anytime." },
@@ -2136,7 +2491,7 @@ const SEO_I18N = {
     privacy_policy: { t: "Privacy Policy | MISSAV-J", d: "Read the MISSAV-J Privacy Policy explaining how we handle standard log files, browser preferences, cookies, third-party ad networks, and user privacy." },
     terms: { t: "Terms of Service & User Agreement | MISSAV-J", d: "Review the MISSAV-J Terms of Service including our 18+ age requirement, third-party indexing disclaimers, acceptable use rules, and user obligations." },
     contact: { t: "Contact Us & Business Partnerships | MISSAV-J", d: "Contact the MISSAV-J team for advertising inquiries, banner sponsorships, partnership proposals, content reporting, DMCA notices, and user support." },
-    default: { t: "MISSAV-J | Watch Free HD JAV Online", d: "Stream 120,000+ free HD JAV videos online on MISSAV-J with daily release updates, English subtitles, top actresses, genres, and studio directories." }
+    default: { t: "MISSAV-J — Free HD JAV Streaming", d: "Stream 120,000+ free HD JAV videos online on MISSAV-J with daily release updates, English subtitles, top actresses, genres, and studio directories." }
   },
   id: {
     home: { t: "MISSAV-J | Nonton JAV HD Gratis — 120.000+ Video Update Harian", d: "Streaming 120.000+ video JAV HD gratis di MISSAV-J dengan update rilis setiap hari, subtitle, edisi Uncensored Leak, daftar aktris top, dan katalog studio." },
@@ -3280,10 +3635,20 @@ async function handleRequest(context) {
               const hasValidThumbnail = Boolean(sourceImageUrl && !proxiedImageUrl.endsWith('/assets/images/logo.webp'));
               const isIndexableWatch = watchRobots.startsWith('index');
               const isoDuration = formatDuration(post.duration);
-              const actorsList = (Array.isArray(post.actors) ? post.actors : []).map(a => ({
-                "@type": "Person",
-                "name": typeof a === 'string' ? a : (a.name || a)
-              }));
+              const watchLinkLangForSchema = SEARCH_CRAWLER_REGEX.test(userAgent) ? 'en' : activeLang;
+              const actorsList = (Array.isArray(post.actors) ? post.actors : []).map(a => {
+                const aName = decodeBasicEntities(typeof a === 'string' ? a : (a.name || a));
+                const nativeAlt = getCuratedActorNativeName(aName);
+                const actorNode = {
+                  "@type": "Person",
+                  "name": aName
+                };
+                if (nativeAlt) actorNode.alternateName = nativeAlt;
+                if (isIndexableTaxonomyTerm('actor', aName, watchLinkLangForSchema)) {
+                  actorNode.url = `${url.origin}/${watchLinkLangForSchema}/actor?name=${encodeURIComponent(aName)}`;
+                }
+                return actorNode;
+              }).filter(a => Boolean(a.name));
               const genreList = (Array.isArray(post.categories) ? post.categories : [])
                 .map(c => resolveCategoryAlias(decodeBasicEntities(typeof c === 'string' ? c : (c.name || ''))))
                 .filter(c => Boolean(c) && !NOISE_CATEGORIES.has(c.toLowerCase()));
@@ -3305,6 +3670,7 @@ async function handleRequest(context) {
               if (shouldEmitVideoObject) {
                 videoSchema = {
                   "@type": "VideoObject",
+                  "@id": `${pageUrl}#video`,
                   "name": formattedTitle,
                   "description": description,
                   "isFamilyFriendly": false,
@@ -3316,7 +3682,10 @@ async function handleRequest(context) {
                   "url": pageUrl,
                   "mainEntityOfPage": {
                     "@type": "WebPage",
-                    "@id": pageUrl
+                    "@id": `${pageUrl}#webpage`,
+                    "url": pageUrl,
+                    "isPartOf": { "@id": `${url.origin}/#website` },
+                    "breadcrumb": { "@id": `${pageUrl}#breadcrumb` }
                   },
                   // embedUrl: URL embed player dari server — Google coba akses ini untuk verifikasi video
                   "embedUrl": cleanEmbedUrl,
@@ -3324,18 +3693,31 @@ async function handleRequest(context) {
                   "height": 450,
                   "publisher": {
                     "@type": "Organization",
+                    "@id": `${url.origin}/#organization`,
                     "name": "MISSAV-J",
                     "url": `${url.origin}/${activeLang}/`,
                     "logo": {
                       "@type": "ImageObject",
+                      "@id": `${url.origin}/#logo`,
                       "url": "https://www.missav-j.com/assets/images/logo.webp",
                       "width": 192,
                       "height": 192
                     }
                   },
-                  "inLanguage": watchHtmlLang
+                  "inLanguage": watchHtmlLang,
+                  "potentialAction": {
+                    "@type": "WatchAction",
+                    "target": pageUrl
+                  }
                 };
 
+                if (baseCode || post.code) {
+                  videoSchema.identifier = {
+                    "@type": "PropertyValue",
+                    "propertyID": "JAV Release Code",
+                    "value": baseCode || String(post.code)
+                  };
+                }
                 if (isoDuration) videoSchema.duration = isoDuration;
                 if (post.views) {
                   videoSchema.interactionStatistic = {
@@ -3345,12 +3727,21 @@ async function handleRequest(context) {
                   };
                 }
                 if (actorsList.length > 0) videoSchema.actor = actorsList;
-                if (genreList.length > 0) videoSchema.genre = genreList;
+                if (genreList.length > 0) {
+                  videoSchema.genre = genreList;
+                  videoSchema.keywords = [...new Set([...genreList, ...(editionLabel ? [editionLabel] : [])])].join(', ');
+                }
                 if (post.studio) {
-                  videoSchema.productionCompany = {
+                  const rawStudioName = typeof post.studio === 'string' ? post.studio : (post.studio?.name || '');
+                  const resolvedStudioName = resolveStudioAlias(decodeBasicEntities(rawStudioName)) || rawStudioName;
+                  const studioOrg = {
                     "@type": "Organization",
-                    "name": typeof post.studio === 'string' ? post.studio : (post.studio?.name || '')
+                    "name": rawStudioName
                   };
+                  if (isIndexableTaxonomyTerm('studio', resolvedStudioName, watchLinkLangForSchema)) {
+                    studioOrg.url = `${url.origin}/${watchLinkLangForSchema}/studio?name=${encodeURIComponent(resolvedStudioName)}`;
+                  }
+                  videoSchema.productionCompany = studioOrg;
                 }
               }
 
@@ -3396,8 +3787,10 @@ async function handleRequest(context) {
 
               const breadcrumbSchema = {
                 "@type": "BreadcrumbList",
+                "@id": `${pageUrl}#breadcrumb`,
                 "itemListElement": breadcrumbElements
               };
+              htmlContent = injectSsrBreadcrumbs(htmlContent, breadcrumbElements, canonicalPath || url.pathname, url.origin);
 
               // Inject visible content + iframe for first-wave crawler indexing.
               // PENTING: h1 dan p HARUS visible (tidak disembunyikan via CSS).
@@ -3439,16 +3832,33 @@ async function handleRequest(context) {
                 const highlightsHtml = (enrichedData.highlights || []).map(h => `<li style="margin: 4px 0;">${escapeHtml(h)}</li>`).join('');
                 const faqHtml = (enrichedData.faq || []).map(f => `<dt style="font-weight: 600; color: #fff; margin-top: 8px;">${escapeHtml(f.q)}</dt><dd style="margin: 4px 0 8px 12px; color: #ccc;">${escapeHtml(f.a)}</dd>`).join('');
                 if (Array.isArray(enrichedData.faq)) activeFaqList = enrichedData.faq;
+                const codeOrTitleLabel = baseCode || displayCode || truncateChars(formattedTitle, 60);
+                const watchActorsArr = Array.isArray(post.actors)
+                  ? post.actors.map(a => decodeBasicEntities(typeof a === 'string' ? a : (a?.name || ''))).filter(Boolean)
+                  : [];
+                const enrichedSpecTable = buildWatchSpecTableHtml(post, {
+                  codeOrTitle: codeOrTitleLabel,
+                  effectiveCode: baseCode || post.code || '',
+                  editionLabel,
+                  studioStr,
+                  actorsArr: watchActorsArr,
+                  genreList,
+                  isoDuration,
+                  readableDate: formatReadableReleaseDate(post.date),
+                  uiLabels,
+                  watchLinkLang
+                });
 
                 enrichedHtml = `
                   <section class="video-ai-enrichment" style="margin: 20px 0; padding: 18px; background: rgba(255, 255, 255, 0.03); border-radius: 6px;">
-                    <h2 style="font-size: 1.15rem; color: #fff;">Editorial Overview</h2>
+                    <h2 style="font-size: 1.15rem; color: #fff;">Editorial Overview — What Is ${escapeHtml(codeOrTitleLabel)} About?</h2>
                     <p style="line-height: 1.6; color: #ddd;">${escapeHtml(enrichedData.summary || '')}</p>
                     <h3 style="font-size: 1rem; color: #fff; margin-top: 14px;">Feature Highlights</h3>
                     <ul style="color: #ccc; padding-left: 20px;">
                       ${highlightsHtml}
                     </ul>
-                    <h3 style="font-size: 1rem; color: #fff; margin-top: 14px;">Frequently Asked Questions</h3>
+                    ${enrichedSpecTable}
+                    <h2 style="font-size: 1.05rem; color: #fff; margin-top: 14px;">Frequently Asked Questions About ${escapeHtml(codeOrTitleLabel)}</h2>
                     <dl>
                       ${faqHtml}
                     </dl>
@@ -3465,7 +3875,8 @@ async function handleRequest(context) {
                   genreList,
                   isoDuration,
                   uiLabels,
-                  activeLang
+                  activeLang,
+                  watchLinkLang
                 });
                 enrichedHtml = fallbackFacts.html;
                 activeFaqList = fallbackFacts.faqList;
@@ -4047,11 +4458,13 @@ async function handleRequest(context) {
         if (type === 'home') {
           const webSiteSchema = {
             "@type": "WebSite",
+            "@id": `${url.origin}/#website`,
             "name": "MISSAV-J",
-            "alternateName": "MISSAV-J Premium Video Streaming",
+            "alternateName": "MISSAV-J Free HD JAV Streaming",
             "url": `${url.origin}/${activeLang}/`,
             "description": pageDesc,
             "inLanguage": hreflangCode(activeLang),
+            "publisher": { "@id": `${url.origin}/#organization` },
             "potentialAction": {
               "@type": "SearchAction",
               "target": {
@@ -4064,10 +4477,12 @@ async function handleRequest(context) {
 
           const organizationSchema = {
             "@type": "Organization",
+            "@id": `${url.origin}/#organization`,
             "name": "MISSAV-J",
             "url": `${url.origin}/${activeLang}/`,
             "logo": {
               "@type": "ImageObject",
+              "@id": `${url.origin}/#logo`,
               "url": `${url.origin}/assets/images/logo.webp`,
               "width": 192,
               "height": 192
@@ -4075,7 +4490,12 @@ async function handleRequest(context) {
             "sameAs": [
               "https://t.me/missav_jav_english",
               "https://t.me/s/missav_jav_english"
-            ]
+            ],
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "contactType": "customer support",
+              "url": `${url.origin}/en/contact`
+            }
           };
 
           structuredData = {
@@ -4087,42 +4507,71 @@ async function handleRequest(context) {
           const listLang = hreflangCode(activeLang);
           let schemaJson = {};
           if (schemaType === 'ProfilePage' && nameParam) {
+            const firstPost = fetchedPosts[0];
+            const profileThumb = firstPost?.thumbnail ? getSocialImageUrl(firstPost.thumbnail, url.origin) : '';
+            const latestPostDate = formatReadableReleaseDate(firstPost?.date);
+            const mainPerson = {
+              "@type": "Person",
+              "@id": `${pageUrl}#person`,
+              "name": nameParam,
+              ...(actorNativeName ? { "alternateName": actorNativeName } : {}),
+              "description": pageDesc,
+              "url": pageUrl
+            };
+            if (profileThumb && !profileThumb.endsWith('/assets/images/logo.webp')) {
+              mainPerson.image = profileThumb;
+            }
+            if (wpTotal || fetchedPosts.length > 0) {
+              mainPerson.interactionStatistic = {
+                "@type": "InteractionCounter",
+                "interactionType": "https://schema.org/WatchAction",
+                "userInteractionCount": wpTotal || fetchedPosts.length
+              };
+            }
             schemaJson = {
               "@type": "ProfilePage",
+              "@id": `${pageUrl}#webpage`,
               "name": pageTitle,
               "description": pageDesc,
               "url": pageUrl,
               "inLanguage": listLang,
-              "mainEntity": {
-                "@type": "Person",
-                "name": nameParam,
-                ...(actorNativeName ? { "alternateName": actorNativeName } : {}),
-                "url": pageUrl
-              }
+              "isPartOf": { "@id": `${url.origin}/#website` },
+              "breadcrumb": { "@id": `${pageUrl}#breadcrumb` },
+              ...(latestPostDate ? { "dateModified": latestPostDate } : {}),
+              "mainEntity": mainPerson
             };
           } else if (schemaType === 'SearchResultsPage') {
             schemaJson = {
               "@type": "SearchResultsPage",
+              "@id": `${pageUrl}#webpage`,
               "name": pageTitle,
               "description": pageDesc,
               "url": pageUrl,
-              "inLanguage": listLang
+              "inLanguage": listLang,
+              "isPartOf": { "@id": `${url.origin}/#website` },
+              "breadcrumb": { "@id": `${pageUrl}#breadcrumb` }
             };
           } else if (schemaType === 'AboutPage') {
             schemaJson = {
               "@type": "AboutPage",
+              "@id": `${pageUrl}#webpage`,
               "name": pageTitle,
               "description": pageDesc,
               "url": pageUrl,
-              "inLanguage": listLang
+              "inLanguage": listLang,
+              "isPartOf": { "@id": `${url.origin}/#website` },
+              "breadcrumb": { "@id": `${pageUrl}#breadcrumb` }
             };
           } else {
             schemaJson = {
               "@type": "CollectionPage",
+              "@id": `${pageUrl}#webpage`,
               "name": pageTitle,
               "description": pageDesc,
               "url": pageUrl,
-              "inLanguage": listLang
+              "inLanguage": listLang,
+              "isPartOf": { "@id": `${url.origin}/#website` },
+              "breadcrumb": { "@id": `${pageUrl}#breadcrumb` }
             };
           }
 
@@ -4200,8 +4649,10 @@ async function handleRequest(context) {
 
           const breadcrumbSchema = {
             "@type": "BreadcrumbList",
+            "@id": `${pageUrl}#breadcrumb`,
             "itemListElement": breadcrumbElements
           };
+          htmlContent = injectSsrBreadcrumbs(htmlContent, breadcrumbElements, url.pathname, url.origin);
 
           const graphNodes = [schemaJson, breadcrumbSchema];
 
@@ -4209,9 +4660,11 @@ async function handleRequest(context) {
           if (['category', 'tag', 'categories', 'actor', 'actors', 'studio', 'studios', 'trending', 'recent'].includes(type)) {
             const itemListSchema = {
               "@type": "ItemList",
+              "@id": `${pageUrl}#itemlist`,
               "name": pageTitle,
               "description": pageDesc,
-              "url": pageUrl
+              "url": pageUrl,
+              "itemListOrder": "https://schema.org/ItemListOrderDescending"
             };
             if (isVideoListing && fetchedPosts.length > 0) {
               itemListSchema.numberOfItems = wpTotal || fetchedPosts.length;
@@ -4344,7 +4797,8 @@ async function handleRequest(context) {
           `;
         }
 
-        const hubGuideHtml = getHubGuideHtml(nameParam, canonicalLinkLang);
+        const hubGuidesBundle = nameParam ? await loadHubGuides(env, url.origin) : null;
+        const hubGuideHtml = getHubGuideHtml(nameParam, canonicalLinkLang, hubGuidesBundle);
         const overviewLabels = UI_SSR_LABELS[activeLang] || UI_SSR_LABELS['en'];
         const taxonomyOverviewHtml = (isDynamicTaxonomy && isKnownCrawler && fetchedPosts.length > 0)
           ? buildTaxonomyOverviewHtml({
@@ -4357,17 +4811,27 @@ async function handleRequest(context) {
             })
           : '';
 
+        const coreHubOverviewHtml = (!isDynamicTaxonomy && isKnownCrawler)
+          ? buildCoreHubOverviewHtml({
+              type,
+              activeLang: canonicalLinkLang,
+              wpTotal,
+              posts: fetchedPosts
+            })
+          : '';
+
         const homeHubLinksHtml = (type === 'home' && isKnownCrawler)
           ? buildHomeHubLinksHtml(canonicalLinkLang, overviewLabels)
           : '';
 
-        // Inject fallback h1 text (+ crawlable actor/category/studio directories, legal content, video catalog)
+        // Inject fallback h1 text (+ crawlable actor/category/studio directories, semantic hub tables, legal content, video catalog)
         const seoFallbackContent = `
           <div class="seo-fallback" data-ssr-route="1" style="display: contents;">
             <h1>${escapeHtml(pageTitle)}</h1>
             <p>${escapeHtml(pageDesc)}</p>
             ${hubGuideHtml}
             ${taxonomyOverviewHtml}
+            ${coreHubOverviewHtml}
             ${homeHubLinksHtml}
             ${actorLinksHtml}
             ${categoryLinksHtml}

@@ -15,10 +15,10 @@ SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 VIDEO_NS = "http://www.google.com/schemas/sitemap-video/1.1"
 MAX_BYTES = 50 * 1024 * 1024
 MAX_URLS = 50_000
-MAX_VIDEO_URLS = 1_000
+MAX_VIDEO_URLS = 5_000
 BASE_HOST = "www.missav-j.com"
 PRIVATE_PATHS = ("/search", "/history", "/watch-later")
-VIDEO_FILE_RE = re.compile(r"^sitemap_videos_(\d+)-(\d+)\.xml$")
+VIDEO_FILE_RE = re.compile(r"^sitemap_videos_(?:featured|catalog)_(\d+)\.xml$")
 ID_RE = re.compile(r"-(\d+)$")
 
 
@@ -110,7 +110,7 @@ def validate(directory: Path, expected_total: int | None, expected_latest_id: in
         if len(urls) > MAX_URLS:
             raise ValidationError(f"{name}: exceeds 50,000 URLs")
         if VIDEO_FILE_RE.match(name) and len(urls) > MAX_VIDEO_URLS:
-            raise ValidationError(f"{name}: exceeds 1,000 video URLs")
+            raise ValidationError(f"{name}: exceeds {MAX_VIDEO_URLS} video URLs")
 
         raw = path.read_text(encoding="utf-8")
         if "<priority>" in raw or "<changefreq>" in raw:

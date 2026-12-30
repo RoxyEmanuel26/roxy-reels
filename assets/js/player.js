@@ -5,14 +5,14 @@
  * dan penyimpanan Riwayat serta Tonton Nanti in-memory.
  */
 
-import api from './api.js?v=2.8.115';
-import ui from './ui.js?v=2.8.115';
-import { renderVideoCard, getDeterministicDuration, resolveStudioAlias } from './feed.js?v=2.8.115';
-import i18n from './i18n.js?v=2.8.115';
-import ReferralSystem from './referral.js?v=2.8.115';
-import { Analytics } from './analytics.js?v=2.8.115';
-import { MIN_RELATED_RESULTS, getPrimaryRelatedQuery, getFallbackRelatedQuery } from './related-strategy.js?v=2.8.115';
-import { loadIndexableTaxonomies, renderTaxonomyLink } from './taxonomy-index.js?v=2.8.115';
+import api from './api.js?v=2.8.116';
+import ui from './ui.js?v=2.8.116';
+import { renderVideoCard, getDeterministicDuration, resolveStudioAlias } from './feed.js?v=2.8.116';
+import i18n from './i18n.js?v=2.8.116';
+import ReferralSystem from './referral.js?v=2.8.116';
+import { Analytics } from './analytics.js?v=2.8.116';
+import { MIN_RELATED_RESULTS, getPrimaryRelatedQuery, getFallbackRelatedQuery } from './related-strategy.js?v=2.8.116';
+import { loadIndexableTaxonomies, renderTaxonomyLink } from './taxonomy-index.js?v=2.8.116';
 
 let playerInstance = null;
 // State like/dislike lokal in-memory
@@ -27,8 +27,76 @@ const SVG_FALLBACK_THUMB = `data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.
 
 
 
+const ENRICHED_SHARD_SIZE = 10000;
+const ENRICHED_SHARD_CACHE = new Map();
+
 function isCrawlerUserAgent() {
-  return /bot|google|baidu|bing|msn|duckduckbot|teoma|slurp|yandex/i.test(navigator.userAgent);
+  return /bot|google|baidu|bing|msn|duckduckbot|teoma|slurp|yandex|applebot|oai-searchbot|gptbot|chatgpt-user|perplexity|claudebot|claude-searchbot|claude-user|anthropic-ai|cohere-ai|mistralai|meta-externalagent/i.test(navigator.userAgent || '');
+}
+
+async function fetchEnrichedWatchPost(videoId) {
+  const numId = Number(videoId);
+  if (!Number.isFinite(numId) || numId < 0) return null;
+  const bucket = Math.floor(numId / ENRICHED_SHARD_SIZE) * ENRICHED_SHARD_SIZE;
+  if (!ENRICHED_SHARD_CACHE.has(bucket)) {
+    const req = fetch(`/assets/seo/enriched/${bucket}.json`, { headers: { Accept: 'application/json' } })
+      .then(res => (res.ok ? res.json() : null))
+      .catch(() => null);
+    ENRICHED_SHARD_CACHE.set(bucket, req);
+  }
+  const shard = await ENRICHED_SHARD_CACHE.get(bucket);
+  const entry = shard && shard[String(videoId)];
+  return (entry && entry.status === 'enriched') ? entry : null;
+}
+
+function buildClientWatchSpecTableHtml(post, id, safeCodeText, durationVal, activeLang) {
+  const actorsArr = (Array.isArray(post.actors) ? post.actors : (post.actors ? [post.actors] : [])).filter(Boolean);
+  const performersHtml = actorsArr.length > 0
+    ? actorsArr.slice(0, 6).map(a => renderTaxonomyLink({
+      type: 'actor',
+      name: a,
+      lang: activeLang,
+      className: 'seo-inline-link',
+      label: ui.escapeHTML(a),
+      dataAttrs: `data-actor="${encodeURIComponent(a)}"`
+    })).join(', ')
+    : ui.escapeHTML(i18n.t('unknown_actor') || 'Featured Cast');
+  const rawStudio = String(post.studio || '').trim();
+  const canonicalStudio = resolveStudioAlias(rawStudio);
+  const studioHtml = (canonicalStudio && canonicalStudio !== 'Other')
+    ? `<a href="/${ui.escapeHTML(activeLang)}/studio?name=${encodeURIComponent(canonicalStudio)}" class="seo-inline-link">${ui.escapeHTML(canonicalStudio)}</a>`
+    : ui.escapeHTML(rawStudio || i18n.t('unknown_studio') || 'Studio Archive');
+  const categoriesArr = (Array.isArray(post.categories) ? post.categories : (post.categories ? [post.categories] : [])).filter(Boolean);
+  const categoriesHtml = categoriesArr.length > 0
+    ? categoriesArr.slice(0, 6).map(c => renderTaxonomyLink({
+      type: 'category',
+      name: c,
+      lang: activeLang,
+      className: 'seo-inline-link',
+      label: ui.escapeHTML(c),
+      dataAttrs: `data-category="${encodeURIComponent(c)}"`
+    })).join(', ')
+    : 'HD Streaming';
+  const releaseDate = post.date ? ui.escapeHTML(String(post.date).split('T')[0]) : 'Daily Archive';
+
+  return `
+    <div class="seo-table-wrap">
+      <table class="seo-spec-table">
+        <caption>${safeCodeText} Specifications &amp; Cast</caption>
+        <thead>
+          <tr><th scope="col">Attribute</th><th scope="col">Details</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Release Code</th><td>${safeCodeText}</td></tr>
+          <tr><th scope="row">Official Studio</th><td>${studioHtml}</td></tr>
+          <tr><th scope="row">Featured Cast</th><td>${performersHtml}</td></tr>
+          <tr><th scope="row">Runtime</th><td>${durationVal}</td></tr>
+          <tr><th scope="row">Release Date</th><td>${releaseDate}</td></tr>
+          <tr><th scope="row">Categories</th><td>${categoriesHtml}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  `;
 }
 
 /**
@@ -85,18 +153,19 @@ export async function init(id) {
   const mainApp = document.getElementById('app-content');
   if (!mainApp) return;
 
-  // Preserve SSR Watch release details / FAQ markup & embed URL during initial hydration on WRS/crawlers
+  // Preserve SSR Watch release details / AI enrichment & embed URL captured BEFORE app.js cleared #app-content
   const isBot = isCrawlerUserAgent();
+  const ssrSnap = typeof window.missavJGetSsrSnapshot === 'function' ? window.missavJGetSsrSnapshot(id) : null;
   const canonicalEl = document.getElementById('canonical-url') || document.querySelector('link[rel="canonical"]');
-  const ssrWatchId = canonicalEl ? (canonicalEl.getAttribute('data-ssr-watch-id') || '') : '';
-  const ssrEmbedUrlAttr = ssrWatchId === String(id) ? (canonicalEl.getAttribute('data-ssr-embed-url') || '').trim() : '';
-  const ssrTitleAttr = ssrWatchId === String(id) ? (canonicalEl.getAttribute('data-ssr-title') || '').trim() : '';
+  const ssrWatchId = ssrSnap?.watchId || (canonicalEl ? (canonicalEl.getAttribute('data-ssr-watch-id') || '') : '');
+  const ssrEmbedUrlAttr = ssrSnap?.ssrEmbedUrl || (ssrWatchId === String(id) ? (canonicalEl?.getAttribute('data-ssr-embed-url') || '').trim() : '');
+  const ssrTitleAttr = ssrSnap?.ssrTitle || (ssrWatchId === String(id) ? (canonicalEl?.getAttribute('data-ssr-title') || '').trim() : '');
   const ssrFallbackEl = ssrWatchId === String(id) ? mainApp.querySelector('.seo-fallback') : null;
-  const preservedSsrFullHtml = ssrFallbackEl ? ssrFallbackEl.outerHTML : '';
+  const preservedSsrFullHtml = ssrSnap?.fullHtml || (ssrFallbackEl ? ssrFallbackEl.outerHTML : '');
   const ssrEnrichEl = ssrWatchId === String(id)
     ? mainApp.querySelector('.seo-fallback .video-ai-enrichment, .seo-fallback .video-release-details')
     : null;
-  const preservedSsrReleaseHtml = ssrEnrichEl ? ssrEnrichEl.outerHTML : '';
+  const preservedSsrReleaseHtml = ssrSnap?.watchEnrichHtml || (ssrEnrichEl ? ssrEnrichEl.outerHTML : '');
   const fallbackDeterministicEmbed = `https://server.apijav.com/?mvapm_embed=${encodeURIComponent(id)}`;
   const initialBotEmbedUrl = /^https?:\/\//i.test(ssrEmbedUrlAttr)
     ? ssrEmbedUrlAttr.replace(/^http:\/\//i, 'https://')
@@ -657,9 +726,10 @@ export function renderPostMeta(post, id) {
     });
   }
 
-  // Ensure Watch Release Details & FAQ remain visible below .player-meta-box in rendered DOM
+  // Ensure Watch Release Details, AI Summary, Semantic Spec Table & FAQ render visibly for BOTH humans and bots
   const releaseDetailsContainer = document.getElementById('player-release-details');
   if (releaseDetailsContainer && !releaseDetailsContainer.innerHTML.trim()) {
+    const activeLang = i18n.getLang() || 'en';
     const codeText = String(post.code || '').trim();
     const safeCodeText = ui.escapeHTML(codeText || translatedTitle);
     const actorsArr = (Array.isArray(post.actors) ? post.actors : (post.actors ? [post.actors] : [])).filter(Boolean);
@@ -668,22 +738,53 @@ export function renderPostMeta(post, id) {
     const categoriesArr = (Array.isArray(post.categories) ? post.categories : (post.categories ? [post.categories] : [])).filter(Boolean);
     const categoriesText = categoriesArr.length > 0 ? categoriesArr.slice(0, 5).map(c => ui.escapeHTML(c)).join(', ') : 'HD Streaming';
     const durationVal = (post.duration && post.duration !== '00:00:00') ? ui.escapeHTML(post.duration) : ui.escapeHTML(getDeterministicDuration(id));
-    releaseDetailsContainer.innerHTML = `
-      <details class="video-release-details" open>
-        <summary>${ui.escapeHTML(i18n.t('watch_release_details_title') || 'Release Details & FAQ')}</summary>
-        <p style="margin: 10px 0 6px; font-size: 0.85rem; line-height: 1.55; color: var(--color-text-muted);">
-          ${safeCodeText} — ${studioText} · ${performersText} · ${durationVal} · ${categoriesText}
-        </p>
-        <dl class="watch-faq-list">
-          <dt>What is the release code for this video?</dt>
-          <dd>${safeCodeText} produced by ${studioText} (${durationVal}).</dd>
-          <dt>Who appears in ${safeCodeText}?</dt>
-          <dd>${performersText}.</dd>
-          <dt>What quality and categories are listed for ${safeCodeText}?</dt>
-          <dd>HD streaming across ${categoriesText} on MISSAV-J.</dd>
-        </dl>
-      </details>
-    `;
+    const specTableHtml = buildClientWatchSpecTableHtml(post, id, safeCodeText, durationVal, activeLang);
+
+    const renderFallbackBlock = (enriched) => {
+      const targetEl = document.getElementById('player-release-details');
+      if (!targetEl) return;
+      if (window.missavJState.activeVideo && String(window.missavJState.activeVideo.id) !== String(id)) return;
+      if (enriched) {
+        const highlightsHtml = Array.isArray(enriched.highlights) && enriched.highlights.length > 0
+          ? `<ul class="watch-highlights-list">${enriched.highlights.map(h => `<li>${ui.escapeHTML(h)}</li>`).join('')}</ul>`
+          : '';
+        const faqHtml = Array.isArray(enriched.faq) && enriched.faq.length > 0
+          ? `<div class="watch-faq-block"><h2>Frequently Asked Questions About ${safeCodeText}</h2><dl class="watch-faq-list">${enriched.faq.map(f => `<dt>${ui.escapeHTML(f.q)}</dt><dd>${ui.escapeHTML(f.a)}</dd>`).join('')}</dl></div>`
+          : '';
+        targetEl.innerHTML = `
+          <section class="video-ai-enrichment video-release-details">
+            <h2>What Is ${safeCodeText} About?</h2>
+            <p class="watch-ai-summary">${ui.escapeHTML(enriched.summary || '')}</p>
+            ${highlightsHtml}
+            ${specTableHtml}
+            ${faqHtml}
+          </section>
+        `;
+        return;
+      }
+      targetEl.innerHTML = `
+        <details class="video-release-details" open>
+          <summary>${ui.escapeHTML(i18n.t('watch_release_details_title') || 'Release Details & FAQ')}</summary>
+          <h2>${safeCodeText} Specifications &amp; Cast</h2>
+          ${specTableHtml}
+          <h2>Frequently Asked Questions About ${safeCodeText}</h2>
+          <dl class="watch-faq-list">
+            <dt>What is the release code for this video?</dt>
+            <dd>${safeCodeText} produced by ${studioText} (${durationVal}).</dd>
+            <dt>Who appears in ${safeCodeText}?</dt>
+            <dd>${performersText}.</dd>
+            <dt>What quality and categories are listed for ${safeCodeText}?</dt>
+            <dd>HD streaming across ${categoriesText} on MISSAV-J.</dd>
+          </dl>
+        </details>
+      `;
+    };
+
+    renderFallbackBlock(null);
+    // Load static CDN AI enrichment shard (0 Worker requests via _routes.json) for full Human/Bot parity
+    fetchEnrichedWatchPost(id).then(enriched => {
+      if (enriched) renderFallbackBlock(enriched);
+    }).catch(() => {});
   }
 }
 

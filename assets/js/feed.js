@@ -5,11 +5,11 @@
  * featuring complete XSS sanitization, premium inline SVG thumbnail fallbacks, and staggered delays.
  */
 
-import api from './api.js?v=2.8.115';
-import ui from './ui.js?v=2.8.115';
-import filter from './filter.js?v=2.8.115';
-import i18n from './i18n.js?v=2.8.115';
-import { getHubContent } from './hub-content.js?v=2.8.115';
+import api from './api.js?v=2.8.116';
+import ui from './ui.js?v=2.8.116';
+import filter from './filter.js?v=2.8.116';
+import i18n from './i18n.js?v=2.8.116';
+import { getHubContent } from './hub-content.js?v=2.8.116';
 import {
   loadIndexableTaxonomies,
   renderTaxonomyLink,
@@ -17,7 +17,7 @@ import {
   resolveCategoryAlias,
   hasLoadedTaxonomySet,
   isEnglishSpecificCategory
-} from './taxonomy-index.js?v=2.8.115';
+} from './taxonomy-index.js?v=2.8.116';
 
 // Feed State (In-memory, isolated per lifecycle page reload)
 const TAXONOMY_MIN_INDEXABLE_VIDEOS = 5;
@@ -32,12 +32,13 @@ let seenCodes = new Set();
 let seenTitles = new Set();
 let totalRenderedVideos = 0;
 let preservedSsrFeedHtml = '';
+let preservedSsrEditorialHtml = '';
 // Monotonic tokens prevent overlapping init/filter navigations from leaving skeletons or zombie observers
 let feedEpoch = 0;
 let activeFetchToken = 0;
 
 function isCrawlerUserAgent() {
-  return typeof navigator !== 'undefined' && /bot|google|baidu|bing|msn|duckduckbot|teoma|slurp|yandex/i.test(navigator.userAgent || '');
+  return typeof navigator !== 'undefined' && /bot|google|baidu|bing|msn|duckduckbot|teoma|slurp|yandex|applebot|oai-searchbot|gptbot|chatgpt-user|perplexity|claudebot|claude-searchbot|claude-user|anthropic-ai|cohere-ai|mistralai|meta-externalagent/i.test(navigator.userAgent || '');
 }
 
 function resetInfiniteObserver() {
@@ -152,7 +153,7 @@ function getVideoCardWatchHref(post) {
 
 function buildClientHomeHubLinksHtml(lang) {
   const safeLang = ui.escapeHTML(lang || 'en');
-  const studios = ['S1', "Moody's", 'SOD', 'Attackers', 'IdeaPocket', 'Fitch', 'PRESTIGE', 'FALENO', 'kawaii', 'E-BODY'];
+  const studios = ['S1', 'Madonna', "Moody's", 'SOD', 'Attackers', 'IdeaPocket', 'Fitch', 'PRESTIGE', 'FALENO', 'Premium', 'kawaii', 'Wanz Factory', 'E-BODY'];
   const categories = [
     'Uncensored',
     'Uncensored leak',
@@ -164,6 +165,18 @@ function buildClientHomeHubLinksHtml(lang) {
     'Married Woman',
     'Big Breasts',
     'Vr'
+  ];
+  const featuredActresses = [
+    'Yua Mikami',
+    'Saika Kawakita',
+    'Eimi Fukada',
+    'Kana Momonogi',
+    'Remu Suzumori',
+    'Tsukasa Aoi',
+    'Ichika Matsumoto',
+    'Karen Kaede',
+    'Tsumugi Akari',
+    'Yui Hatano'
   ];
   const quickRoutes = [
     { path: '/trending', label: i18n.t('nav_trending') || 'Trending' },
@@ -183,6 +196,9 @@ function buildClientHomeHubLinksHtml(lang) {
   const catItems = categories
     .map(c => `<li><a href="/${safeLang}/category?name=${encodeURIComponent(c)}">${ui.escapeHTML(i18n.t(`category_${c.toLowerCase().replace(/[^a-z0-9]/g, '_')}`) || c)}</a></li>`)
     .join('');
+  const actorItems = featuredActresses
+    .map(a => `<li><a href="/${safeLang}/actor?name=${encodeURIComponent(a)}">${ui.escapeHTML(a)}</a></li>`)
+    .join('');
 
   return `
     <nav aria-label="Popular Hubs & Studios" class="home-hub-links">
@@ -192,6 +208,8 @@ function buildClientHomeHubLinksHtml(lang) {
       <ul class="home-hub-links-list">${studioItems}</ul>
       <h2>${ui.escapeHTML(i18n.t('nav_all_categories') || 'Popular Categories')}</h2>
       <ul class="home-hub-links-list">${catItems}</ul>
+      <h2>${ui.escapeHTML(i18n.t('nav_actors') || 'Featured Actresses')}</h2>
+      <ul class="home-hub-links-list">${actorItems}</ul>
     </nav>
   `;
 }
@@ -352,6 +370,7 @@ export async function init(filters = {}) {
   seenTitles = new Set();
   totalRenderedVideos = 0;
   preservedSsrFeedHtml = '';
+  preservedSsrEditorialHtml = '';
   currentFilters = {
     per_page: 24,
     orderby: 'date',
@@ -367,8 +386,12 @@ export async function init(filters = {}) {
   const mainApp = document.getElementById('app-content');
   if (!mainApp) return;
 
+  const ssrSnap = typeof window !== 'undefined' && typeof window.missavJGetSsrSnapshot === 'function'
+    ? window.missavJGetSsrSnapshot()
+    : null;
   const ssrFallbackEl = typeof mainApp.querySelector === 'function' ? mainApp.querySelector('.seo-fallback') : null;
-  preservedSsrFeedHtml = (isCrawlerUserAgent() && ssrFallbackEl) ? ssrFallbackEl.outerHTML : '';
+  preservedSsrFeedHtml = isCrawlerUserAgent() ? (ssrSnap?.fullHtml || (ssrFallbackEl ? ssrFallbackEl.outerHTML : '')) : '';
+  preservedSsrEditorialHtml = isCrawlerUserAgent() ? (ssrSnap?.editorialHtml || '') : '';
 
   // Load curated taxonomy sets for filtered/hub views without adding delay to unfiltered Home
   if (hasSpecificFilter && typeof loadIndexableTaxonomies === 'function') {
@@ -528,6 +551,7 @@ export async function init(filters = {}) {
       <span>${i18n.t('loading_more_videos')}</span>
     </div>
     <div id="scroll-sentinel" class="scroll-sentinel"></div>
+    ${preservedSsrEditorialHtml ? `<div id="ssr-preserved-editorial" class="ssr-preserved-editorial">${preservedSsrEditorialHtml}</div>` : ''}
     ${homeHubFooterHtml}
   `;
 

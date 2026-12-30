@@ -75,7 +75,7 @@ export function loadCanonicalWatchUrlsById(sitemapDir = path.resolve('sitemaps')
   if (!fs.existsSync(sitemapDir)) return byId;
 
   const files = fs.readdirSync(sitemapDir)
-    .filter(name => /^sitemap_videos_\d+-\d+\.xml$/.test(name))
+    .filter(name => /^(?:sitemap_videos_(?:featured|catalog)_\d+\.xml|sitemap_videos_\d+-\d+\.xml)$/.test(name))
     .sort();
   const locRegex = /<loc>(https:\/\/[^<]+-(\d+))<\/loc>/g;
 

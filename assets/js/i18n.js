@@ -4,7 +4,7 @@
  * serta fungsi lokalisasi statik & dinamis untuk seluruh antarmuka SPA.
  */
 
-import ui from './ui.js?v=2.8.115';
+import ui from './ui.js?v=2.8.116';
 
 // 13-language configuration with circular flag icons from /assets/pics
 export const LANGS = [
@@ -568,7 +568,7 @@ const DICTIONARY = {
 
   // SEO Meta Titles, Descriptions & Watch Prefixes (matching functions/[[catchall]].js SEO_I18N)
   meta_home_title: {
-    en: 'MISSAV-J | Watch Free HD JAV Online — 120,000+ Videos Daily',
+    en: 'MISSAV-J — Free HD JAV Streaming, 120,000+ Videos Daily',
     id: 'MISSAV-J | Nonton JAV HD Gratis Online — 120.000+ Video Terbaru',
     'zh-TW': 'MISSAV-J | 免費高畫質 JAV 線上看 — 12萬+ 每日更新影片',
     'zh-CN': 'MISSAV-J | 免费高清 JAV 在线看 — 12万+ 每日更新影片',
@@ -1091,6 +1091,19 @@ export function translateStaticUI() {
   // 6. Update header categories navigation
   if (typeof window.missavJRenderCategories === 'function') {
     window.missavJRenderCategories();
+  }
+
+  // 7. Keep persistent SSR footer links synchronized with active language prefix
+  const siteFooter = document.getElementById('site-footer');
+  if (siteFooter) {
+    const langPattern = new RegExp(`^\\/(?:${LANGS.map(l => l.code.replace('-', '\\-')).join('|')})(?=\\/|$)`);
+    siteFooter.querySelectorAll('a[href]').forEach(anchor => {
+      const href = anchor.getAttribute('href') || '';
+      if (!href.startsWith('/') || href === '/feed.xml' || href === '/feed.json') return;
+      if (langPattern.test(href)) {
+        anchor.setAttribute('href', href.replace(langPattern, `/${activeLang}`));
+      }
+    });
   }
 }
 

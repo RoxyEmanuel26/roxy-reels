@@ -359,8 +359,71 @@ const ui = {
   renderBreadcrumbs(routePath, title = '') {
     const breadcrumbNav = document.getElementById('breadcrumb-nav');
     if (!breadcrumbNav) return;
-    breadcrumbNav.classList.add('hidden');
-    breadcrumbNav.innerHTML = '';
+
+    const cleanRoute = String(routePath || '/').split('?')[0].replace(/\/+$/, '') || '/';
+    if (cleanRoute === '/' || cleanRoute === '') {
+      breadcrumbNav.classList.add('hidden');
+      breadcrumbNav.innerHTML = '';
+      return;
+    }
+
+    const activeLang = (typeof window !== 'undefined' && window.i18n?.getLang)
+      ? window.i18n.getLang()
+      : 'en';
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+    const nameParam = (params.get('name') || params.get('q') || '').trim();
+    const tLabel = (key, fallback) => (typeof window !== 'undefined' && window.i18n?.t ? (window.i18n.t(key) || fallback) : fallback);
+
+    const items = [{ label: tLabel('nav_home', 'Home'), href: `/${activeLang}/` }];
+
+    if (cleanRoute === '/actor' && nameParam) {
+      items.push({ label: tLabel('nav_all_actors', 'All Actors'), href: `/${activeLang}/actors` });
+      items.push({ label: nameParam, href: null });
+    } else if (cleanRoute === '/studio' && nameParam) {
+      items.push({ label: tLabel('nav_studios', 'Popular Studios'), href: `/${activeLang}/studios` });
+      items.push({ label: nameParam, href: null });
+    } else if ((cleanRoute === '/category' || cleanRoute === '/tag') && nameParam) {
+      items.push({ label: tLabel('nav_all_categories', 'All Categories'), href: `/${activeLang}/categories` });
+      items.push({ label: nameParam, href: null });
+    } else if (cleanRoute === '/watch') {
+      // Preserve Edge SSR breadcrumb hierarchy (Home -> Primary Category -> Video) if already hydrated for this URL
+      if (breadcrumbNav.getAttribute('data-ssr-path') === window.location.pathname && breadcrumbNav.querySelector('.breadcrumb-list')) {
+        breadcrumbNav.classList.remove('hidden');
+        return;
+      }
+      const shortTitle = String(title || 'Video').replace(/\s*[|\u2014-]\s*MISSAV-J.*$/i, '').trim() || 'Video';
+      items.push({ label: tLabel('nav_trending', 'Trending'), href: `/${activeLang}/trending` });
+      items.push({ label: shortTitle, href: null });
+    } else {
+      const routeLabels = {
+        '/trending': tLabel('nav_trending', 'Trending'),
+        '/recent': tLabel('nav_recent', 'Recent'),
+        '/actors': tLabel('nav_all_actors', 'All Actors'),
+        '/popular-actors': tLabel('nav_actors', 'Popular Actors'),
+        '/categories': tLabel('nav_all_categories', 'All Categories'),
+        '/studios': tLabel('nav_studios', 'Popular Studios'),
+        '/search': nameParam ? `Search: ${nameParam}` : 'Search',
+        '/history': tLabel('nav_history', 'Session History'),
+        '/watch-later': tLabel('nav_watch_later', 'Watch Later'),
+        '/dmca': 'DMCA Policy',
+        '/2257': '18 U.S.C. 2257',
+        '/privacy-policy': 'Privacy Policy',
+        '/terms': 'Terms of Service',
+        '/contact': 'Contact Us'
+      };
+      items.push({ label: routeLabels[cleanRoute] || String(title || cleanRoute.slice(1)), href: null });
+    }
+
+    const listItemsHtml = items.map((item, idx) => {
+      const isLast = idx === items.length - 1 || !item.href;
+      if (isLast) {
+        return `<li><span aria-current="page">${this.escapeHTML(item.label)}</span></li>`;
+      }
+      return `<li><a href="${this.escapeHTML(item.href)}">${this.escapeHTML(item.label)}</a></li>`;
+    }).join('');
+
+    breadcrumbNav.innerHTML = `<ol class="breadcrumb-list">${listItemsHtml}</ol>`;
+    breadcrumbNav.classList.remove('hidden');
   }
 };
 

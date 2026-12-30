@@ -34,7 +34,7 @@ if (fs.existsSync('.env')) {
 
 const DATA_FILE = path.resolve('data/seo-enriched-posts.json');
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const DAILY_LIMIT = parseInt(process.env.GEMINI_DAILY_REQUEST_LIMIT || '1000', 10);
 const DEFAULT_BATCH_SIZE = parseInt(process.env.GEMINI_BATCH_SIZE || '8', 10);
 const BATCH_DELAY_MS = parseInt(process.env.GEMINI_BATCH_DELAY_MS || '350', 10);
@@ -140,7 +140,7 @@ STRICT RULES:
     duration: p.duration || ''
   })), null, 2);
 
-  const candidateModels = [model, 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'].filter((v, i, a) => Boolean(v) && a.indexOf(v) === i);
+  const candidateModels = [model, 'gemini-2.5-flash', 'gemini-2.5-flash-lite'].filter((v, i, a) => Boolean(v) && a.indexOf(v) === i);
   let lastError = null;
 
   for (const currentModel of candidateModels) {

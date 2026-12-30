@@ -4,10 +4,10 @@
  * Integrates an alphabetical A-Z navigation index for instant search and filtering.
  */
 
-import ui from './ui.js?v=2.8.115';
-import i18n from './i18n.js?v=2.8.115';
-import { ALL_CATEGORIES } from './categories_data.js?v=2.8.115';
-import { loadIndexableTaxonomies, isIndexableTaxonomy, hasLoadedTaxonomySet } from './taxonomy-index.js?v=2.8.115';
+import ui from './ui.js?v=2.8.116';
+import i18n from './i18n.js?v=2.8.116';
+import { ALL_CATEGORIES } from './categories_data.js?v=2.8.116';
+import { loadIndexableTaxonomies, isIndexableTaxonomy, hasLoadedTaxonomySet } from './taxonomy-index.js?v=2.8.116';
 
 /**
  * Render category grid cards based on filtered data
@@ -81,6 +81,13 @@ export async function init() {
     return `<button class="az-letter-btn ${letter === 'ALL' ? 'active' : ''}" data-letter="${letter}">${letter}</button>`;
   }).join('');
 
+  const ssrSnap = typeof window !== 'undefined' && typeof window.missavJGetSsrSnapshot === 'function'
+    ? window.missavJGetSsrSnapshot()
+    : null;
+  const preservedEditorial = (ssrSnap && ssrSnap.editorialHtml)
+    ? `<div id="ssr-preserved-editorial" class="ssr-preserved-editorial">${ssrSnap.editorialHtml}</div>`
+    : '';
+
   mainApp.innerHTML = `
     <div class="taxonomy-browse-header">
       <div>
@@ -109,6 +116,7 @@ export async function init() {
     </div>
     
     <div class="actors-grid all-categories-grid" id="categories-grid"></div>
+    ${preservedEditorial}
   `;
 
   // Render all categories initially

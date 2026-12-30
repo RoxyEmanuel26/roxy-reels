@@ -4,9 +4,9 @@
  * Integrates an alphabetical A-Z navigation index for instant search and filtering.
  */
 
-import ui from './ui.js?v=2.8.115';
-import i18n from './i18n.js?v=2.8.115';
-import { ALL_ACTORS } from './actors_data.js?v=2.8.115';
+import ui from './ui.js?v=2.8.116';
+import i18n from './i18n.js?v=2.8.116';
+import { ALL_ACTORS } from './actors_data.js?v=2.8.116';
 
 /**
  * Render actor grid cards based on filtered data
@@ -94,6 +94,13 @@ export function init() {
     return `<button class="az-letter-btn ${letter === 'ALL' ? 'active' : ''}" data-letter="${letter}">${letter}</button>`;
   }).join('');
 
+  const ssrSnap = typeof window !== 'undefined' && typeof window.missavJGetSsrSnapshot === 'function'
+    ? window.missavJGetSsrSnapshot()
+    : null;
+  const preservedEditorial = (ssrSnap && ssrSnap.editorialHtml)
+    ? `<div id="ssr-preserved-editorial" class="ssr-preserved-editorial">${ssrSnap.editorialHtml}</div>`
+    : '';
+
   mainApp.innerHTML = `
     <div class="taxonomy-browse-header">
       <div>
@@ -122,6 +129,7 @@ export function init() {
     </div>
     
     <div class="actors-grid all-actors-grid" id="actors-grid"></div>
+    ${preservedEditorial}
   `;
 
   // Render initial list (first 250 actors for performance limit on initial mount, ALL is huge!)

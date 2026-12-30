@@ -4,8 +4,8 @@
  * dan perutean dinamis ke feed video berbasis API.
  */
 
-import ui from './ui.js?v=2.8.115';
-import i18n from './i18n.js?v=2.8.115';
+import ui from './ui.js?v=2.8.116';
+import i18n from './i18n.js?v=2.8.116';
 
 // Daftar Studio JAV terkemuka terkurasi (disesuaikan dengan nama studio aktif pada upstream API)
 const POPULAR_STUDIOS = [
@@ -100,6 +100,13 @@ export function init() {
   const mainApp = document.getElementById('app-content');
   if (!mainApp) return;
 
+  const ssrSnap = typeof window !== 'undefined' && typeof window.missavJGetSsrSnapshot === 'function'
+    ? window.missavJGetSsrSnapshot()
+    : null;
+  const preservedEditorial = (ssrSnap && ssrSnap.editorialHtml)
+    ? `<div id="ssr-preserved-editorial" class="ssr-preserved-editorial">${ssrSnap.editorialHtml}</div>`
+    : '';
+
   // 1. Tulis template layout utama Studio
   mainApp.innerHTML = `
     <div class="taxonomy-browse-header">
@@ -124,6 +131,7 @@ export function init() {
     
     <!-- Grid Studio -->
     <div class="studios-grid" id="studios-grid"></div>
+    ${preservedEditorial}
   `;
 
   // 2. Render list studio awal

@@ -32,12 +32,18 @@ Clean-param: ref&utm_source&utm_medium&utm_campaign&utm_term&utm_content&fbclid&
 
 # AI Crawlers & LLM Retrieval Agents — diizinkan mengindeks untuk Generative Search / AI Overviews
 User-agent: GPTBot
+User-agent: OAI-SearchBot
 User-agent: ChatGPT-User
 User-agent: PerplexityBot
+User-agent: Perplexity-User
 User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
 User-agent: anthropic-ai
 User-agent: Google-Extended
 User-agent: cohere-ai
+User-agent: MistralAI-User
+User-agent: Meta-ExternalAgent
 Allow: /
 Disallow: /*?*q=
 Disallow: /*?*search=

@@ -11,9 +11,9 @@ const FETCH_TIMEOUT_MS = 30_000;
 const MAX_ATTEMPTS = 3;
 const MAX_SITEMAP_BYTES = 50 * 1024 * 1024;
 const MAX_SITEMAP_URLS = 50_000;
-const VIDEO_BUCKET_SIZE = 1000;
-const DEFAULT_CURATED_MAX_VIDEOS = 15_000;
-const DEFAULT_TOP_VIEWS_QUOTA = 5_000;
+const VIDEO_BUCKET_SIZE = 5_000;
+const DEFAULT_CURATED_MAX_VIDEOS = 6_000;
+const DEFAULT_TOP_VIEWS_QUOTA = 1_000;
 
 const STATIC_ROUTES = [
   '',
@@ -36,7 +36,7 @@ const STUDIOS = [
   'PRESTIGE', 'FALENO TUBE'
 ];
 
-const VIDEO_FILE_PATTERN = /^sitemap_videos_(\d+)-(\d+)\.xml$/;
+const VIDEO_FILE_PATTERN = /^sitemap_videos_(?:featured|catalog)_(\d+)\.xml$/;
 const SITEMAP_FILE_PATTERN = /^sitemap(?:_[A-Za-z0-9-]+)*\.xml$/;
 
 function decodeHtmlEntities(value) {
@@ -604,23 +604,41 @@ function buildSitemapSet(posts, options = {}) {
 
   const files = buildStaticTaxonomyFiles({ actors, categories, studios });
 
-  const buckets = new Map();
-  for (const post of activePosts) {
-    const start = Math.floor(post.id / VIDEO_BUCKET_SIZE) * VIDEO_BUCKET_SIZE;
-    if (!buckets.has(start)) buckets.set(start, []);
-    buckets.get(start).push(post);
+  const enrichedLookup = options.enrichedByPostId || null;
+  const preferredIdSet = options.preferredIds instanceof Set ? options.preferredIds : new Set();
+  const isFeaturedPost = (post) => {
+    const key = String(post.id);
+    if (preferredIdSet.has(key)) return true;
+    const enriched = enrichedLookup instanceof Map
+      ? enrichedLookup.get(key)
+      : (enrichedLookup ? enrichedLookup[key] : null);
+    return Boolean(enriched && enriched.status === 'enriched');
+  };
+
+  const featuredPosts = activePosts.filter(isFeaturedPost).sort((a, b) => b.id - a.id);
+  const catalogPosts = activePosts.filter(p => !isFeaturedPost(p)).sort((a, b) => b.id - a.id);
+
+  const shardSpecs = [];
+  for (let i = 0; i < featuredPosts.length; i += VIDEO_BUCKET_SIZE) {
+    shardSpecs.push({
+      fileName: `sitemap_videos_featured_${Math.floor(i / VIDEO_BUCKET_SIZE) + 1}.xml`,
+      posts: featuredPosts.slice(i, i + VIDEO_BUCKET_SIZE)
+    });
+  }
+  for (let i = 0; i < catalogPosts.length; i += VIDEO_BUCKET_SIZE) {
+    shardSpecs.push({
+      fileName: `sitemap_videos_catalog_${Math.floor(i / VIDEO_BUCKET_SIZE) + 1}.xml`,
+      posts: catalogPosts.slice(i, i + VIDEO_BUCKET_SIZE)
+    });
   }
 
-  const enrichedLookup = options.enrichedByPostId || null;
   const videoIndex = [];
   let eligibleVideos = 0;
   const missingVideoMetadata = [];
   let latest = null;
   let maxVideoDate = null;
-  for (const start of [...buckets.keys()].sort((a, b) => b - a)) {
-    const end = start + VIDEO_BUCKET_SIZE - 1;
-    const fileName = `sitemap_videos_${start}-${end}.xml`;
-    const bucketPosts = buckets.get(start).sort((a, b) => b.id - a.id);
+  for (const shard of shardSpecs) {
+    const { fileName, posts: bucketPosts } = shard;
     let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
     xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">\n';
     let newestDate = null;
@@ -654,7 +672,7 @@ function buildSitemapSet(posts, options = {}) {
   let index = '<?xml version="1.0" encoding="UTF-8"?>\n';
   index += '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
   const staticNames = [...files.keys()].filter(name => !VIDEO_FILE_PATTERN.test(name)).sort((a, b) => {
-    const preferred = ['sitemap_pages.xml', 'sitemap_categories.xml', 'sitemap_studios.xml'];
+    const preferred = ['sitemap_pages.xml', 'sitemap_studios.xml', 'sitemap_categories.xml'];
     const ai = preferred.indexOf(a);
     const bi = preferred.indexOf(b);
     if (ai !== -1 || bi !== -1) return (ai === -1 ? 100 : ai) - (bi === -1 ? 100 : bi);

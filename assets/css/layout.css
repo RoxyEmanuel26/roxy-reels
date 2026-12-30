@@ -682,3 +682,285 @@ body[data-route="/watch"] #global-top-ad {
     font-size: 0.62rem;
   }
 }
+
+/* ==========================================================================
+   Visible SSR & SPA Breadcrumb Navigation
+   ========================================================================== */
+.breadcrumb-nav {
+  margin: 0 0 14px;
+  padding: 6px 2px;
+  font-size: 0.82rem;
+  color: var(--color-text-muted, #aaa);
+}
+
+.breadcrumb-nav.hidden {
+  display: none;
+}
+
+.breadcrumb-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.breadcrumb-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.breadcrumb-list li + li::before {
+  content: '/';
+  color: var(--color-text-muted, #777);
+  opacity: 0.7;
+}
+
+.breadcrumb-list a {
+  color: var(--color-accent, #ff527b);
+  text-decoration: none;
+}
+
+.breadcrumb-list a:hover {
+  text-decoration: underline;
+}
+
+.breadcrumb-list span[aria-current="page"] {
+  color: var(--color-text-primary, #f1f1f1);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 48ch;
+}
+
+/* ==========================================================================
+   Semantic SEO Tables, AI Summaries & Lateral Cross-Links
+   ========================================================================== */
+.seo-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 14px 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.seo-spec-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary, #d4d4d8);
+}
+
+.seo-spec-table caption {
+  text-align: left;
+  padding: 10px 14px 6px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--color-text-primary, #fff);
+}
+
+.seo-spec-table thead th {
+  text-align: left;
+  padding: 8px 14px;
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted, #9ca3af);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.seo-spec-table tbody th,
+.seo-spec-table tbody td {
+  text-align: left;
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  vertical-align: top;
+}
+
+.seo-spec-table tbody tr:last-child th,
+.seo-spec-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.seo-spec-table tbody th {
+  font-weight: 600;
+  color: var(--color-text-primary, #f4f4f5);
+  white-space: nowrap;
+  width: 32%;
+}
+
+.seo-spec-table a,
+.seo-inline-link {
+  color: var(--color-accent, #ff527b);
+  text-decoration: none;
+}
+
+.seo-spec-table a:hover,
+.seo-inline-link:hover {
+  text-decoration: underline;
+}
+
+.video-ai-enrichment,
+.video-release-details,
+.ssr-preserved-editorial,
+.hub-seo-overview {
+  margin-top: 18px;
+}
+
+.video-ai-enrichment h2,
+.video-release-details h2,
+.hub-seo-overview h2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-text-primary, #fff);
+  margin: 14px 0 8px;
+}
+
+.watch-ai-summary {
+  margin: 6px 0 10px;
+  line-height: 1.65;
+  font-size: 0.9rem;
+  color: var(--color-text-secondary, #d4d4d8);
+}
+
+.watch-highlights-list {
+  margin: 8px 0 12px;
+  padding-left: 20px;
+  color: var(--color-text-secondary, #d4d4d8);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.taxonomy-lateral-links {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.86rem;
+}
+
+/* ==========================================================================
+   Persistent Visible SSR Site Directory Footer (Mobile & Desktop)
+   ========================================================================== */
+.site-footer {
+  margin-top: 40px;
+  padding: 28px 20px 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--color-bg-secondary, rgba(255, 255, 255, 0.02));
+  color: var(--color-text-secondary, #bbb);
+  font-size: 0.84rem;
+}
+
+.site-footer-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  max-width: 1320px;
+  margin: 0 auto 20px;
+}
+
+.site-footer-heading {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--color-text-primary, #fff);
+  margin: 0 0 10px;
+  letter-spacing: 0.02em;
+}
+
+.site-footer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.site-footer-list a {
+  color: var(--color-text-muted, #a1a1aa);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.site-footer-list a:hover {
+  color: var(--color-accent, #ff527b);
+  text-decoration: underline;
+}
+
+.site-footer-bottom {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.site-footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.site-footer-legal a {
+  color: var(--color-text-muted, #a1a1aa);
+  text-decoration: none;
+  font-size: 0.8rem;
+}
+
+.site-footer-legal a:hover {
+  color: var(--color-text-primary, #fff);
+  text-decoration: underline;
+}
+
+.site-footer-copy {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--color-text-muted, #888);
+}
+
+@media (max-width: 900px) {
+  .site-footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .site-footer {
+    padding: 22px 14px 80px;
+  }
+  .site-footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+[data-theme="light"] .site-footer {
+  border-top-color: rgba(0, 0, 0, 0.1);
+  background: rgba(0, 0, 0, 0.03);
+}
+
+[data-theme="light"] .seo-table-wrap {
+  border-color: rgba(0, 0, 0, 0.12);
+  background: rgba(0, 0, 0, 0.02);
+}
+
+[data-theme="light"] .seo-spec-table thead th,
+[data-theme="light"] .seo-spec-table tbody th,
+[data-theme="light"] .seo-spec-table tbody td {
+  border-bottom-color: rgba(0, 0, 0, 0.08);
+}

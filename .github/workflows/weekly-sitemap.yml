@@ -44,14 +44,14 @@ jobs:
       - name: Enrich latest videos with Gemini AI SEO
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: 'gemini-3.5-flash'
+          GEMINI_MODEL: 'gemini-2.5-flash'
         run: |
           node scripts/seo-enrich.mjs --limit=400 || echo "AI Enrichment completed with soft fallback"
 
       - name: Generate deterministic sitemap set
         id: generate
         env:
-          SITEMAP_MAX_VIDEOS: '15000'
+          SITEMAP_MAX_VIDEOS: '6000'
         run: node generate_sitemap.js
 
       - name: Generate static RSS 2.0 & JSON syndication feeds
@@ -99,7 +99,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- sitemaps api assets/seo functions/[[catchall]].js data/seo-enriched-posts.json data/twitter-history.json feed.xml feed.json
+          git add -- sitemaps api assets/seo functions/[[catchall]].js data/seo-enriched-posts.json data/twitter-history.json data/telegram-history.json feed.xml feed.json
           git commit -m "chore(catalog): daily sitemap, feeds & AI SEO update $(date -u +%F)"
           git push origin HEAD:main
 
