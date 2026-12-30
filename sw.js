@@ -1,5 +1,5 @@
-const CACHE_NAME = 'missavj-cache-v2.8.117';
-const API_CACHE_NAME = 'missavj-api-cache-v2.8.117';
+const CACHE_NAME = 'missavj-cache-v2.8.116';
+const API_CACHE_NAME = 'missavj-api-cache-v2.8.116';
 const API_CACHE_TIME_HEADER = 'X-SW-Cache-Time';
 const FIFTEEN_MINUTES = 15 * 60;
 const ONE_HOUR = 60 * 60;
@@ -63,30 +63,30 @@ async function apiCacheFirst(event, ttlSeconds) {
 }
 
 const ASSETS_TO_CACHE = [
-  '/assets/css/components.css?v=2.8.117',
-  '/assets/css/base.css?v=2.8.117',
-  '/assets/css/layout.css?v=2.8.117',
-  '/assets/css/player.css?v=2.8.117',
-  '/assets/js/app.js?v=2.8.117',
-  '/assets/js/api.js?v=2.8.117',
-  '/assets/js/feed.js?v=2.8.117',
-  '/assets/js/i18n.js?v=2.8.117',
-  '/assets/js/player.js?v=2.8.117',
-  '/assets/js/related-strategy.js?v=2.8.117',
-  '/assets/js/taxonomy-index.js?v=2.8.117',
-  '/assets/js/ui.js?v=2.8.117',
-  '/assets/js/ads.js?v=2.8.117',
-  '/assets/js/analytics.js?v=2.8.117',
-  '/assets/js/referral.js?v=2.8.117',
-  '/assets/js/filter.js?v=2.8.117',
-  '/assets/js/trending.js?v=2.8.117',
-  '/assets/js/recent.js?v=2.8.117',
-  '/assets/js/search.js?v=2.8.117',
-  '/assets/js/actors.js?v=2.8.117',
-  '/assets/js/popular_actors.js?v=2.8.117',
-  '/assets/js/studios.js?v=2.8.117',
-  '/assets/js/categories.js?v=2.8.117',
-  '/assets/js/hub-content.js?v=2.8.117',
+  '/assets/css/components.css?v=2.8.116',
+  '/assets/css/base.css?v=2.8.116',
+  '/assets/css/layout.css?v=2.8.116',
+  '/assets/css/player.css?v=2.8.116',
+  '/assets/js/app.js?v=2.8.116',
+  '/assets/js/api.js?v=2.8.116',
+  '/assets/js/feed.js?v=2.8.116',
+  '/assets/js/i18n.js?v=2.8.116',
+  '/assets/js/player.js?v=2.8.116',
+  '/assets/js/related-strategy.js?v=2.8.116',
+  '/assets/js/taxonomy-index.js?v=2.8.116',
+  '/assets/js/ui.js?v=2.8.116',
+  '/assets/js/ads.js?v=2.8.116',
+  '/assets/js/analytics.js?v=2.8.116',
+  '/assets/js/referral.js?v=2.8.116',
+  '/assets/js/filter.js?v=2.8.116',
+  '/assets/js/trending.js?v=2.8.116',
+  '/assets/js/recent.js?v=2.8.116',
+  '/assets/js/search.js?v=2.8.116',
+  '/assets/js/actors.js?v=2.8.116',
+  '/assets/js/popular_actors.js?v=2.8.116',
+  '/assets/js/studios.js?v=2.8.116',
+  '/assets/js/categories.js?v=2.8.116',
+  '/assets/js/hub-content.js?v=2.8.116',
   '/assets/images/logo.webp',
   '/favicon.svg'
 ];

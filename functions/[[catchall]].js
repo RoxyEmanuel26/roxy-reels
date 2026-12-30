@@ -15,7 +15,7 @@ const SOCIAL_CRAWLER_REGEX = /Twitterbot|facebookexternalhit|Facebot|LinkedInBot
 const SEARCH_CRAWLER_REGEX = /Googlebot|Google-InspectionTool|GoogleOther|AdsBot-Google|Mediapartners-Google|Storebot-Google|Google-Read-Aloud|APIs-Google|bingbot|BingPreview|adidxbot|MicrosoftPreview|msnbot|msnbot-media|BingLocalSearch|Slurp|DuckDuckBot|Baiduspider|YandexBot|YandexMobileBot|YandexVideo|YandexImages|YandexAccessibilityBot|YandexRenderResourcesBot|YandexWebmaster|Sogou|Exabot|ia_archiver|Applebot|GPTBot|OAI-SearchBot|ChatGPT-User|PerplexityBot|Perplexity-User|ClaudeBot|Claude-SearchBot|Claude-User|anthropic-ai|cohere-ai|MistralAI-User|Meta-ExternalAgent/i;
 const COMMERCIAL_CRAWLER_REGEX = /AhrefsBot|SemrushBot|MJ12bot|DotBot|DataForSeoBot|PetalBot|BLEXBot|ZoominfoBot|MegaIndex|Bytespider|Amazonbot|Barkrowler|MauiBot|SeznamBot|CriteoBot/i;
 const TRACKING_PARAM_REGEX = /^(?:ref|utm_[a-z0-9_]+|fbclid|gclid|dclid|msclkid|_ga|cb)$/i;
-const SSR_CACHE_VERSION = 'v2.8.117';
+const SSR_CACHE_VERSION = 'v2.8.116';
 const ENRICHED_SHARD_SIZE = 10000;
 const ENRICHED_BUCKET_CACHE = new Map();
 let CACHED_DUPLICATE_CANONICAL_MAP = null;
@@ -225,48 +225,19 @@ function removeDefaultSeoNoscript(html) {
   return html.replace(/<noscript>\s*<div[^>]*>\s*<h1>MISSAV-J[^<]*<\/h1>[\s\S]*?<\/div>\s*<\/noscript>/i, '');
 }
 
-const PARTNER_FOOTER_BY_LANG = {
-  de: `<nav class="site-footer-partners" id="site-footer-partners" aria-label="Partner 4K &amp; JAV Kataloge">
-          <span class="site-footer-partners-label">Partner-Kataloge:</span>
-          <a href="https://www.lusthub.my.id/de" hreflang="de" target="_blank" rel="noopener">Kostenlose 4K &amp; HD Pornos auf Deutsch</a>
-          <a href="https://www.lusthub.my.id/jav" target="_blank" rel="noopener">Japanische JAV Studio-Codes</a>
-          <a href="https://www.lusthub.my.id/c/english-sub-jav" target="_blank" rel="noopener">JAV HD mit Untertiteln</a>
-        </nav>`,
-  fr: `<nav class="site-footer-partners" id="site-footer-partners" aria-label="Catalogues Partenaires 4K &amp; JAV">
-          <span class="site-footer-partners-label">Catalogues Partenaires :</span>
-          <a href="https://www.lusthub.my.id/fr" hreflang="fr" target="_blank" rel="noopener">Vidéos Porno 4K &amp; HD Gratuites en Français</a>
-          <a href="https://www.lusthub.my.id/jav" target="_blank" rel="noopener">Répertoire JAV par Code Studio</a>
-          <a href="https://www.lusthub.my.id/c/english-sub-jav" target="_blank" rel="noopener">JAV HD Sous-titré</a>
-        </nav>`,
-  pt: `<nav class="site-footer-partners" id="site-footer-partners" aria-label="Diretórios Parceiros 4K e JAV">
-          <span class="site-footer-partners-label">Diretórios Parceiros:</span>
-          <a href="https://www.lusthub.my.id/pt" hreflang="pt" target="_blank" rel="noopener">Vídeos Pornô 4K &amp; HD Grátis em Português</a>
-          <a href="https://www.lusthub.my.id/jav" target="_blank" rel="noopener">Diretório JAV por Código de Estúdio</a>
-          <a href="https://www.lusthub.my.id/c/english-sub-jav" target="_blank" rel="noopener">JAV HD Legendado</a>
-        </nav>`
-};
-
 function localizeSidebarHtml(html, lang) {
   const targetLang = VALID_LANGS.includes(lang) ? lang : 'en';
   const updated = html.replace(/<a\b[^>]*\bid="logo-branding"[^>]*>/i, (tag) =>
     tag.replace(/\bhref="[^"]*"/i, `href="/${targetLang}/"`)
   );
   if (targetLang === 'en') return updated;
-  const partnerBlock = PARTNER_FOOTER_BY_LANG[targetLang];
   return updated
     .replace(/(<aside class="sidebar"[^>]*>[\s\S]*?<\/aside>)/i, (block) =>
       block.replace(/href="\/en(\/[^"]*)"/g, `href="/${targetLang}$1"`)
     )
-    .replace(/(<footer class="site-footer"[^>]*>[\s\S]*?<\/footer>)/i, (block) => {
-      let localized = block.replace(/href="\/en(\/[^"]*)"/g, `href="/${targetLang}$1"`);
-      if (partnerBlock) {
-        localized = localized.replace(
-          /<nav class="site-footer-partners"[\s\S]*?<\/nav>/i,
-          () => partnerBlock
-        );
-      }
-      return localized;
-    });
+    .replace(/(<footer class="site-footer"[^>]*>[\s\S]*?<\/footer>)/i, (block) =>
+      block.replace(/href="\/en(\/[^"]*)"/g, `href="/${targetLang}$1"`)
+    );
 }
 
 function injectSsrBreadcrumbs(html, breadcrumbElements, currentPath, origin) {
